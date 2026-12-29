@@ -118,6 +118,19 @@ main{
   position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);
   font-size:13px;pointer-events:none;text-align:center;padding:24px
 }
+.entry-toast{
+  position:absolute;top:38px;left:12px;pointer-events:none;z-index:5;
+  background:rgba(7,16,28,.94);border:1px solid var(--up);border-radius:8px;
+  padding:7px 11px;font:11.5px/1.35 var(--mono);color:var(--text);
+  box-shadow:0 0 22px rgba(34,197,94,.28);
+  opacity:0;transform:translateY(-8px) scale(.97);
+  transition:opacity .28s ease-out,transform .28s ease-out;
+}
+.entry-toast.show{opacity:1;transform:translateY(0) scale(1)}
+.entry-toast .et-top{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--up);font-size:11px;margin-bottom:2px}
+.entry-toast .et-dot{width:7px;height:7px;border-radius:50%;background:var(--up);box-shadow:0 0 8px var(--up)}
+@media (prefers-reduced-motion:reduce){.entry-toast{transition:none}}
+button:disabled{opacity:.42;cursor:not-allowed}
 
 /* Bottom HUD */
 .hud{
@@ -212,6 +225,7 @@ td.t{color:var(--dim)} td.t small{color:var(--warn);margin-left:3px}
         <label><input type="checkbox" data-ov="levels" checked>PMH/PDH/HOD</label>
         <label><input type="checkbox" data-ov="halts" checked>Halts</label>
       </div>
+      <button id="btn-pulse-entry" title="Replay entry signal pulse on the active breakout" disabled>Pulse Entry</button>
       <button id="btn-reset-zoom" title="Reset zoom and pan">Fit</button>
       <a id="tv-link" class="tv-link" target="_blank" rel="noopener" href="https://www.tradingview.com/">TV</a>
     </div>
@@ -219,6 +233,7 @@ td.t{color:var(--dim)} td.t small{color:var(--warn);margin-left:3px}
     <div class="canvas-wrap" id="canvas-wrap">
       <canvas id="chart"></canvas>
       <div class="xhair-tip" id="xhair-tip">Hover chart for OHLCV &amp; VWAP · Scroll to zoom · Drag to pan</div>
+      <div class="entry-toast" id="entry-toast" role="status" aria-live="polite"></div>
       <div class="empty-chart" id="empty-chart">Select a ticker from a scanner or search above to inspect VWAP, consolidation bases, and volume-confirmed breakouts.</div>
     </div>
     <div class="hud">
@@ -317,6 +332,39 @@ let ws = null;
 let sound = false, actx = null, lastBeep = 0;
 let clockBase = 0, clockAt = 0;
 let flashIds = new Set();
+let entryAnim = null; // {sym, boTime, startMs, durationMs}
+let entryAnimRaf = 0;
+let pendingEntryPulse = null;
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function triggerEntryAnim(sym, bo){
+  if(!sym || !bo) return;
+  const durationMs = reduceMotion ? 2200 : 3600;
+  entryAnim = {sym, boTime: bo.t, startMs: performance.now(), durationMs};
+  // Toast readout
+  const rk = (state.chart && state.chart.sym === sym) ? state.chart.risk_calc : null;
+  const shares = rk ? ` · ${rk.shares} sh` : '';
+  const toast = $('entry-toast');
+  toast.innerHTML = `<div class="et-top"><span class="et-dot"></span>ENTRY SIGNAL · ${sym} <span class="grade">${bo.grade||'B'}</span></div>` +
+    `<div>EN <b style="color:var(--vwap)">$${fmtP(bo.entry)}</b> · ST <b style="color:var(--down)">$${fmtP(bo.stop)}</b>${shares} · <b style="color:var(--warn)">${Number(bo.vol_mult||0).toFixed(1)}x</b> VOL</div>`;
+  toast.classList.add('show');
+  if(!entryAnimRaf){
+    const step = () => {
+      if(!entryAnim){ entryAnimRaf = 0; return; }
+      const elapsed = performance.now() - entryAnim.startMs;
+      if(elapsed >= entryAnim.durationMs){
+        entryAnim = null;
+        entryAnimRaf = 0;
+        toast.classList.remove('show');
+        drawChart();
+        return;
+      }
+      drawChart();
+      entryAnimRaf = requestAnimationFrame(step);
+    };
+    entryAnimRaf = requestAnimationFrame(step);
+  }
+}
 
 function beep(freq){
   if(!sound || !actx || Date.now()-lastBeep<400) return;
@@ -386,6 +434,13 @@ $('btn-reset-zoom').onclick = () => {
   state.viewEndOffset = 0;
   state.viewCount = 90;
   drawChart();
+};
+
+$('btn-pulse-entry').onclick = () => {
+  const d = state.chart;
+  if(!d || !d.found || !d.breakouts || !d.breakouts.length) return;
+  const latestBo = d.breakouts[d.breakouts.length - 1];
+  triggerEntryAnim(d.sym, latestBo);
 };
 
 document.querySelectorAll('#scan-tabs .tab').forEach(btn => {
@@ -511,7 +566,10 @@ function renderScanTable(){
       <td>${big(r.vol)}</td><td class="${floatCls(r.float)}">${big(r.float)}</td><td>${price(r.pmh)}</td>
     </tr>`).join('');
   }
-  tb.querySelectorAll('tr').forEach(tr => tr.onclick = () => subscribeChart(tr.dataset.sym, true));
+  tb.querySelectorAll('tr').forEach(tr => tr.onclick = () => {
+    if(tab === 'breakouts') pendingEntryPulse = tr.dataset.sym;
+    subscribeChart(tr.dataset.sym, true);
+  });
 }
 
 function renderAlertTable(){
@@ -550,7 +608,10 @@ function renderAlertTable(){
       <td class="l"><span class="badge ${a.kind}">${a.kind}</span></td><td>${price(a.price)}</td><td>${pct(a.gap)}</td>
     </tr>`).join('');
   }
-  tb.querySelectorAll('tr').forEach(tr => tr.onclick = () => subscribeChart(tr.dataset.sym, true));
+  tb.querySelectorAll('tr').forEach(tr => tr.onclick = () => {
+    if(tab === 'breakouts') pendingEntryPulse = tr.dataset.sym;
+    subscribeChart(tr.dataset.sym, true);
+  });
 }
 
 // Chart HUD rendering
@@ -562,8 +623,11 @@ function renderChartHUD(){
     $('ch-stats').innerHTML = '';
     $('chk-grid').innerHTML = '<span class="na" style="font-size:11px">Symbol not found yet</span>';
     $('chk-score').textContent = '-';
+    $('btn-pulse-entry').disabled = true;
     return;
   }
+  const hasBo = !!(d.breakouts && d.breakouts.length);
+  $('btn-pulse-entry').disabled = !hasBo;
   const st = d.halted ? 'HALT' : d.state;
   $('ch-state').className = 'badge ' + st;
   $('ch-state').textContent = st === 'HALT_TRAIL' ? 'HALT TRAIL' : st;
@@ -928,8 +992,9 @@ function drawChart(){
     ctx.fillText(lb.text, padL + 5, ly - 1);
   });
 
-  // LULD Halt Vertical Markers
+  // LULD Halt Vertical Markers (stagger overlapping labels)
   if(state.overlays.halts && (d.halts||[]).length){
+    let lastHX = -999;
     d.halts.forEach(h => {
       const idx = barIndexForTime(bars, h.t);
       if(idx < start || idx >= end) return;
@@ -940,11 +1005,64 @@ function drawChart(){
       ctx.setLineDash([4,3]);
       ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, volTop+volH); ctx.stroke();
       ctx.setLineDash([]);
+      const lbl = isHalt ? `HALT $${fmtP(h.price)}` : 'RESUME';
       ctx.font = 'bold 10px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = isHalt ? '#f59e0b' : '#22c55e';
-      ctx.fillText(isHalt ? `HALT $${fmtP(h.price)}` : 'RESUME', x, padT - 6);
+      const ly = Math.abs(x - lastHX) < 62 ? padT + 8 : padT - 6;
+      const lx = Math.min(W - padR - 28, Math.max(padL + 28, x));
+      ctx.fillText(lbl, lx, ly);
+      lastHX = x;
     });
+  }
+
+  // Live Entry Trigger Sonar Pulse & Luminous Sweep
+  if(entryAnim && entryAnim.sym === d.sym && !reduceMotion){
+    const elapsed = performance.now() - entryAnim.startMs;
+    const prog = Math.min(1, elapsed / entryAnim.durationMs);
+    const bo = (d.breakouts||[]).find(b => b.t === entryAnim.boTime) || (d.breakouts||[])[d.breakouts.length-1];
+    if(bo){
+      const bIdx = barIndexForTime(bars, bo.t);
+      const ey = yOf(bo.entry);
+      // 1) Sweep glow across Entry line (repeats gently while active)
+      const sweepCycle = (elapsed % 1600) / 1600;
+      const sx2 = padL + sweepCycle * plotW;
+      const sx1 = Math.max(padL, sx2 - 140);
+      const grad = ctx.createLinearGradient(sx1, ey, sx2, ey);
+      grad.addColorStop(0, 'rgba(34,197,94,0)');
+      grad.addColorStop(0.65, 'rgba(34,211,238,0.85)');
+      grad.addColorStop(1, 'rgba(34,197,94,0.95)');
+      ctx.save();
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 3.2;
+      ctx.globalAlpha = 1 - prog * 0.65;
+      ctx.beginPath(); ctx.moveTo(sx1, ey); ctx.lineTo(sx2, ey); ctx.stroke();
+      ctx.restore();
+
+      // 2) Concentric expanding emerald sonar rings at breakout intersection
+      if(bIdx >= start && bIdx < end){
+        const ex = xOf(bIdx);
+        for(let r=0;r<2;r++){
+          const ph = ((elapsed - r * 550) % 1600) / 1600;
+          if(elapsed - r * 550 < 0) continue;
+          const radius = 5 + ph * 46;
+          ctx.save();
+          ctx.strokeStyle = r === 0 ? '#22c55e' : '#22d3ee';
+          ctx.lineWidth = 2.6 * (1 - ph) + 0.6;
+          ctx.globalAlpha = (1 - ph) * (1 - prog * 0.45) * 0.92;
+          ctx.beginPath(); ctx.arc(ex, ey, radius, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+        // Highlight gold breakout volume bar pulse
+        const vy = vOf(bars[bIdx].v);
+        ctx.save();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = (0.4 + 0.6 * Math.abs(Math.sin(elapsed / 220))) * (1 - prog * 0.5);
+        ctx.strokeRect(ex - bodyW/2 - 1, vy - 1, bodyW + 2, Math.max(2, volTop + volH - vy + 1));
+        ctx.restore();
+      }
+    }
   }
 
   // Last price pill
@@ -1046,7 +1164,12 @@ function onMsg(m){
       const list = state.alerts[a.scan] || (state.alerts[a.scan] = []);
       const idx = list.findIndex(x => x.id === a.id);
       if(idx >= 0){ list[idx] = a; }
-      else { list.unshift(a); if(list.length > 250) list.pop(); flashIds.add(a.id); fresh = a.scan; }
+      else {
+        list.unshift(a); if(list.length > 250) list.pop(); flashIds.add(a.id); fresh = a.scan;
+        if(a.scan === 'breakouts' && a.sym === state.selectedSym){
+          pendingEntryPulse = a.sym;
+        }
+      }
     });
     updateCounts();
     renderAlertTable();
@@ -1068,6 +1191,10 @@ function onMsg(m){
     if(m.chart && m.chart.sym === state.selectedSym){
       state.chart = m.chart;
       renderChartAll();
+      if(pendingEntryPulse === m.chart.sym && m.chart.breakouts && m.chart.breakouts.length){
+        pendingEntryPulse = null;
+        triggerEntryAnim(m.chart.sym, m.chart.breakouts[m.chart.breakouts.length - 1]);
+      }
     }
   }
 }

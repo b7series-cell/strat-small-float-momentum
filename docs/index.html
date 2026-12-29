@@ -102,9 +102,41 @@ a.ext:hover{text-decoration:underline}
 .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
 .sec-lead{font-size:14.5px;color:var(--dim);margin-bottom:20px;max-width:74ch}
 
-/* Inline SVG Wrap */
-.svg-wrap{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto}
+/* Inline SVG Wrap & Entry Animation Controls */
+.svg-wrap{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto;position:relative}
 .svg-wrap svg{display:block;width:100%;height:auto}
+.anim-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+.anim-btn{
+  font:600 11.5px var(--sans);padding:5px 10px;border-radius:6px;
+  border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;
+  transition:border-color .15s,background .15s,color .15s;
+}
+.anim-btn:hover{border-color:var(--cyan)}
+.anim-btn.primary{background:var(--cyan);color:#04131f;border-color:var(--cyan);font-weight:700}
+.anim-phases{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.phase-pill{
+  font:600 11px var(--mono);padding:4px 8px;border-radius:99px;
+  border:1px solid var(--line);background:var(--bg);color:var(--dim);cursor:pointer;
+  transition:border-color .15s,background .15s,color .15s;
+}
+.phase-pill:hover{border-color:var(--cyan);color:var(--text)}
+.phase-pill.active{background:var(--cyan-soft);border-color:var(--cyan);color:var(--cyan)}
+.phase-pill.entry.active{background:var(--up-soft);border-color:var(--up);color:var(--up)}
+.phase-pill.halt.active{background:var(--amber-soft);border-color:var(--amber);color:var(--amber)}
+.anim-progress{height:3px;background:var(--line-soft);border-radius:99px;overflow:hidden;margin-top:8px}
+.anim-progress-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--up),var(--amber));transform-origin:left center}
+.anim-caption{
+  margin:8px 0 0;padding:8px 11px;border-radius:7px;
+  background:var(--bg);border:1px solid var(--line);font:12px/1.45 var(--sans);color:var(--dim);
+  min-height:40px;display:flex;align-items:center;gap:8px;
+}
+.anim-caption strong{color:var(--text)}
+.anim-caption .c-badge{flex-shrink:0}
+.svg-el{transition:none}
+@keyframes ringPulse{
+  0%{opacity:.95;stroke-width:2.8}
+  100%{opacity:0;stroke-width:.8}
+}
 
 /* Badges */
 .badge{
@@ -276,14 +308,14 @@ footer{
     </p>
 
     <div class="grid-2">
-      <!-- Inline SVG Setup Diagram -->
+      <!-- Interactive Animated Setup Diagram -->
       <div class="card">
         <div class="card-head">
-          <h3>Visual Playbook — Consolidation Base Breakout</h3>
+          <h3>Animated Entry Playbook — Base Breakout</h3>
           <span class="badge b-cyan">Example modeled on JEM</span>
         </div>
         <div class="svg-wrap">
-          <svg viewBox="0 0 680 350" role="img" aria-label="Annotated candlestick diagram showing initial surge, cyan VWAP, shaded consolidation base box with declining volume, gold breakout volume bar, Entry/Stop/2R levels, and upside halt trailing stop.">
+          <svg id="entry-svg" viewBox="0 0 680 350" role="img" aria-label="Animated candlestick diagram showing initial surge, cyan VWAP, shaded consolidation base box with declining volume, gold breakout volume bar, expanding emerald entry pulse rings, Entry/Stop/Risk levels, and upside halt trailing stop.">
             <!-- Background grid -->
             <rect x="0" y="0" width="680" height="350" fill="#060e19"/>
             <g stroke="#132236" stroke-width="1">
@@ -294,120 +326,172 @@ footer{
               <line x1="20" y1="242" x2="600" y2="242" stroke="#1c2d45"/>
             </g>
 
-            <!-- Consolidation Base Box -->
-            <rect x="200" y="108" width="235" height="58" fill="rgba(34,211,238,0.09)" stroke="#22d3ee" stroke-width="1.3" stroke-dasharray="5 3"/>
-            <text x="430" y="101" fill="#22d3ee" font-family="ui-monospace,Consolas,monospace" font-size="10.5" font-weight="700" text-anchor="end">RANGE HIGH $5.93</text>
-            <rect x="315" y="148" width="117" height="14" rx="2" fill="rgba(6,14,25,0.88)"/>
-            <text x="429" y="159" fill="#f87171" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700" text-anchor="end">RANGE LOW $5.39</text>
-
-            <!-- Entry / Stop / Halt Trail lines -->
-            <line x1="20" y1="104" x2="600" y2="104" stroke="#22d3ee" stroke-width="1" stroke-dasharray="3 3"/>
-            <rect x="604" y="96" width="66" height="16" rx="3" fill="#22d3ee"/>
-            <text x="610" y="108" fill="#04131f" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700">EN 5.94</text>
-
-            <line x1="20" y1="168" x2="600" y2="168" stroke="#ef4444" stroke-width="1" stroke-dasharray="3 3"/>
-            <rect x="604" y="160" width="66" height="16" rx="3" fill="#ef4444"/>
-            <text x="610" y="172" fill="#fff" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700">ST 5.38</text>
-
-            <line x1="455" y1="44" x2="600" y2="44" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="5 2"/>
-            <rect x="604" y="36" width="66" height="16" rx="3" fill="#f59e0b"/>
-            <text x="610" y="48" fill="#04131f" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700">HT 7.08</text>
-
-            <!-- Vertical Halt Line -->
-            <line x1="518" y1="22" x2="518" y2="325" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="4 3"/>
-            <text x="518" y="16" fill="#f59e0b" font-family="system-ui,sans-serif" font-size="10" font-weight="700" text-anchor="middle">HALT $7.09</text>
-
-            <!-- Risk Bracket -->
-            <line x1="184" y1="104" x2="184" y2="168" stroke="#e8f0fa" stroke-width="1.1"/>
-            <line x1="179" y1="104" x2="189" y2="104" stroke="#e8f0fa" stroke-width="1.1"/>
-            <line x1="179" y1="168" x2="189" y2="168" stroke="#e8f0fa" stroke-width="1.1"/>
-            <rect x="109" y="84" width="76" height="15" rx="3" fill="rgba(6,14,25,0.9)" stroke="#1c2d45" stroke-width="0.8"/>
-            <text x="147" y="95" fill="#e8f0fa" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700" text-anchor="middle">Risk $0.56</text>
-
-            <!-- Candles: Impulse -->
-            <g stroke-width="1.2">
-              <line x1="42" y1="210" x2="42" y2="232" stroke="#22c55e"/><rect x="37" y="216" width="10" height="14" fill="#22c55e"/>
-              <line x1="64" y1="196" x2="64" y2="220" stroke="#22c55e"/><rect x="59" y="200" width="10" height="17" fill="#22c55e"/>
-              <line x1="86" y1="180" x2="86" y2="205" stroke="#22c55e"/><rect x="81" y="184" width="10" height="17" fill="#22c55e"/>
-              <line x1="108" y1="160" x2="108" y2="188" stroke="#22c55e"/><rect x="103" y="164" width="10" height="20" fill="#22c55e"/>
-              <line x1="130" y1="142" x2="130" y2="168" stroke="#22c55e"/><rect x="125" y="146" width="10" height="19" fill="#22c55e"/>
-              <line x1="152" y1="120" x2="152" y2="150" stroke="#22c55e"/><rect x="147" y="125" width="10" height="21" fill="#22c55e"/>
-              <line x1="174" y1="109" x2="174" y2="134" stroke="#22c55e"/><rect x="169" y="114" width="10" height="14" fill="#22c55e"/>
-
-              <!-- Candles: Tight Base above VWAP -->
-              <line x1="214" y1="112" x2="214" y2="150" stroke="#ef4444"/><rect x="209" y="118" width="10" height="22" fill="#ef4444"/>
-              <line x1="236" y1="122" x2="236" y2="164" stroke="#ef4444"/><rect x="231" y="132" width="10" height="20" fill="#ef4444"/>
-              <line x1="258" y1="114" x2="258" y2="156" stroke="#22c55e"/><rect x="253" y="126" width="10" height="22" fill="#22c55e"/>
-              <line x1="280" y1="119" x2="280" y2="148" stroke="#ef4444"/><rect x="275" y="125" width="10" height="15" fill="#ef4444"/>
-              <line x1="302" y1="126" x2="302" y2="154" stroke="#22c55e"/><rect x="297" y="132" width="10" height="14" fill="#22c55e"/>
-              <line x1="324" y1="122" x2="324" y2="146" stroke="#ef4444"/><rect x="319" y="128" width="10" height="10" fill="#ef4444"/>
-              <line x1="346" y1="124" x2="346" y2="144" stroke="#22c55e"/><rect x="341" y="128" width="10" height="10" fill="#22c55e"/>
-              <line x1="368" y1="125" x2="368" y2="142" stroke="#22c55e"/><rect x="363" y="129" width="10" height="8" fill="#22c55e"/>
-              <line x1="390" y1="122" x2="390" y2="140" stroke="#ef4444"/><rect x="385" y="126" width="10" height="8" fill="#ef4444"/>
-              <line x1="412" y1="121" x2="412" y2="138" stroke="#22c55e"/><rect x="407" y="125" width="10" height="8" fill="#22c55e"/>
-
-              <!-- Breakout Bar -->
-              <line x1="448" y1="74" x2="448" y2="132" stroke="#22c55e"/><rect x="442" y="79" width="12" height="50" fill="#22c55e"/>
-              <polygon points="448,68 443,60 453,60" fill="#22c55e"/>
-              <text x="448" y="55" fill="#22c55e" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700" text-anchor="middle">BO A+</text>
-
-              <!-- Push to Halt -->
-              <line x1="478" y1="54" x2="478" y2="88" stroke="#22c55e"/><rect x="472" y="58" width="12" height="26" fill="#22c55e"/>
-              <line x1="504" y1="36" x2="504" y2="66" stroke="#22c55e"/><rect x="498" y="40" width="12" height="22" fill="#22c55e"/>
-
-              <!-- Post-halt Resume -->
-              <line x1="556" y1="26" x2="556" y2="48" stroke="#22c55e"/><rect x="550" y="30" width="12" height="14" fill="#22c55e"/>
+            <!-- Phase 2: Consolidation Base Box -->
+            <g id="an-base-box" opacity="0">
+              <rect x="200" y="108" width="235" height="58" fill="rgba(34,211,238,0.09)" stroke="#22d3ee" stroke-width="1.3" stroke-dasharray="5 3"/>
+              <text x="430" y="101" fill="#22d3ee" font-family="ui-monospace,Consolas,monospace" font-size="10.5" font-weight="700" text-anchor="end">RANGE HIGH $5.93</text>
+              <rect x="315" y="148" width="117" height="14" rx="2" fill="rgba(6,14,25,0.88)"/>
+              <text x="429" y="159" fill="#f87171" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700" text-anchor="end">RANGE LOW $5.39</text>
             </g>
 
-            <!-- Cyan VWAP Line -->
-            <polyline fill="none" stroke="#22d3ee" stroke-width="2.1"
+            <!-- Phase 3: Entry / Stop lines + sweep glow -->
+            <g id="an-entry-lines" opacity="0">
+              <line id="an-en-line" x1="20" y1="104" x2="600" y2="104" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="3 3"/>
+              <line id="an-en-glow" x1="20" y1="104" x2="20" y2="104" stroke="#22c55e" stroke-width="3.2" stroke-linecap="round" opacity="0"/>
+              <rect x="604" y="96" width="66" height="16" rx="3" fill="#22d3ee"/>
+              <text x="610" y="108" fill="#04131f" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700">EN 5.94</text>
+
+              <line id="an-st-line" x1="20" y1="168" x2="600" y2="168" stroke="#ef4444" stroke-width="1.1" stroke-dasharray="3 3"/>
+              <rect x="604" y="160" width="66" height="16" rx="3" fill="#ef4444"/>
+              <text x="610" y="172" fill="#fff" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700">ST 5.38</text>
+            </g>
+
+            <!-- Phase 4: Halt Trail line & vertical marker -->
+            <g id="an-halt-group" opacity="0">
+              <line x1="455" y1="44" x2="600" y2="44" stroke="#f59e0b" stroke-width="1.3" stroke-dasharray="5 2"/>
+              <rect x="604" y="36" width="66" height="16" rx="3" fill="#f59e0b"/>
+              <text x="610" y="48" fill="#04131f" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700">HT 7.08</text>
+              <line id="an-halt-vert" x1="518" y1="22" x2="518" y2="325" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="4 3"/>
+              <text x="518" y="16" fill="#f59e0b" font-family="system-ui,sans-serif" font-size="10" font-weight="700" text-anchor="middle">HALT $7.09</text>
+              <circle id="an-halt-ring" cx="518" cy="44" r="6" fill="none" stroke="#f59e0b" stroke-width="2" opacity="0"/>
+            </g>
+
+            <!-- Phase 3: Risk Bracket -->
+            <g id="an-risk-bracket" opacity="0">
+              <line x1="184" y1="104" x2="184" y2="168" stroke="#e8f0fa" stroke-width="1.2"/>
+              <line x1="179" y1="104" x2="189" y2="104" stroke="#e8f0fa" stroke-width="1.2"/>
+              <line x1="179" y1="168" x2="189" y2="168" stroke="#e8f0fa" stroke-width="1.2"/>
+              <rect x="109" y="84" width="76" height="15" rx="3" fill="rgba(6,14,25,0.92)" stroke="#22c55e" stroke-width="0.9"/>
+              <text x="147" y="95" fill="#e8f0fa" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700" text-anchor="middle">Risk $0.56</text>
+            </g>
+
+            <!-- Candles: Phase 1 Impulse -->
+            <g id="an-p1-candles" stroke-width="1.2">
+              <g class="c-p1"><line x1="42" y1="210" x2="42" y2="232" stroke="#22c55e"/><rect x="37" y="216" width="10" height="14" fill="#22c55e"/></g>
+              <g class="c-p1"><line x1="64" y1="196" x2="64" y2="220" stroke="#22c55e"/><rect x="59" y="200" width="10" height="17" fill="#22c55e"/></g>
+              <g class="c-p1"><line x1="86" y1="180" x2="86" y2="205" stroke="#22c55e"/><rect x="81" y="184" width="10" height="17" fill="#22c55e"/></g>
+              <g class="c-p1"><line x1="108" y1="160" x2="108" y2="188" stroke="#22c55e"/><rect x="103" y="164" width="10" height="20" fill="#22c55e"/></g>
+              <g class="c-p1"><line x1="130" y1="142" x2="130" y2="168" stroke="#22c55e"/><rect x="125" y="146" width="10" height="19" fill="#22c55e"/></g>
+              <g class="c-p1"><line x1="152" y1="120" x2="152" y2="150" stroke="#22c55e"/><rect x="147" y="125" width="10" height="21" fill="#22c55e"/></g>
+              <g class="c-p1"><line x1="174" y1="109" x2="174" y2="134" stroke="#22c55e"/><rect x="169" y="114" width="10" height="14" fill="#22c55e"/></g>
+            </g>
+
+            <!-- Candles: Phase 2 Tight Base above VWAP -->
+            <g id="an-p2-candles" stroke-width="1.2">
+              <g class="c-p2"><line x1="214" y1="112" x2="214" y2="150" stroke="#ef4444"/><rect x="209" y="118" width="10" height="22" fill="#ef4444"/></g>
+              <g class="c-p2"><line x1="236" y1="122" x2="236" y2="164" stroke="#ef4444"/><rect x="231" y="132" width="10" height="20" fill="#ef4444"/></g>
+              <g class="c-p2"><line x1="258" y1="114" x2="258" y2="156" stroke="#22c55e"/><rect x="253" y="126" width="10" height="22" fill="#22c55e"/></g>
+              <g class="c-p2"><line x1="280" y1="119" x2="280" y2="148" stroke="#ef4444"/><rect x="275" y="125" width="10" height="15" fill="#ef4444"/></g>
+              <g class="c-p2"><line x1="302" y1="126" x2="302" y2="154" stroke="#22c55e"/><rect x="297" y="132" width="10" height="14" fill="#22c55e"/></g>
+              <g class="c-p2"><line x1="324" y1="122" x2="324" y2="146" stroke="#ef4444"/><rect x="319" y="128" width="10" height="10" fill="#ef4444"/></g>
+              <g class="c-p2"><line x1="346" y1="124" x2="346" y2="144" stroke="#22c55e"/><rect x="341" y="128" width="10" height="10" fill="#22c55e"/></g>
+              <g class="c-p2"><line x1="368" y1="125" x2="368" y2="142" stroke="#22c55e"/><rect x="363" y="129" width="10" height="8" fill="#22c55e"/></g>
+              <g class="c-p2"><line x1="390" y1="122" x2="390" y2="140" stroke="#ef4444"/><rect x="385" y="126" width="10" height="8" fill="#ef4444"/></g>
+              <g class="c-p2"><line x1="412" y1="121" x2="412" y2="138" stroke="#22c55e"/><rect x="407" y="125" width="10" height="8" fill="#22c55e"/></g>
+            </g>
+
+            <!-- Phase 3: Breakout Bar + Emerald Sonar Rings + Callout Badge -->
+            <g id="an-bo-group" opacity="0">
+              <line id="an-bo-wick" x1="448" y1="129" x2="448" y2="132" stroke="#22c55e" stroke-width="1.4"/>
+              <rect id="an-bo-body" x="442" y="129" width="12" height="0" fill="#22c55e"/>
+              <circle id="an-ring-1" cx="448" cy="104" r="6" fill="none" stroke="#22c55e" stroke-width="2.6" opacity="0"/>
+              <circle id="an-ring-2" cx="448" cy="104" r="6" fill="none" stroke="#22d3ee" stroke-width="2" opacity="0"/>
+              <circle id="an-entry-dot" cx="448" cy="104" r="4" fill="#22c55e" stroke="#060e19" stroke-width="1.4" opacity="0"/>
+              <polygon id="an-bo-arrow" points="448,68 443,60 453,60" fill="#22c55e"/>
+              <text id="an-bo-lbl" x="448" y="55" fill="#22c55e" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700" text-anchor="middle">BO A+</text>
+            </g>
+
+            <!-- Floating Entry Callout Badge inside SVG -->
+            <g id="an-entry-toast" opacity="0">
+              <rect x="208" y="20" width="218" height="36" rx="7" fill="rgba(11,22,37,0.94)" stroke="#22c55e" stroke-width="1.2"/>
+              <circle cx="222" cy="38" r="4" fill="#22c55e"/>
+              <text x="232" y="34" fill="#22c55e" font-family="ui-monospace,Consolas,monospace" font-size="9.5" font-weight="700">ENTRY TRIGGER · A+ (4.2x VOL)</text>
+              <text x="232" y="48" fill="#e8f0fa" font-family="ui-monospace,Consolas,monospace" font-size="10">EN $5.94 · ST $5.38 · 89 sh ($50)</text>
+            </g>
+
+            <!-- Candles: Phase 4 Push to Halt & Resume -->
+            <g id="an-p4-candles" stroke-width="1.2">
+              <g class="c-p4"><line x1="478" y1="54" x2="478" y2="88" stroke="#22c55e"/><rect x="472" y="58" width="12" height="26" fill="#22c55e"/></g>
+              <g class="c-p4"><line x1="504" y1="36" x2="504" y2="66" stroke="#22c55e"/><rect x="498" y="40" width="12" height="22" fill="#22c55e"/></g>
+              <g class="c-p4"><line x1="556" y1="26" x2="556" y2="48" stroke="#22c55e"/><rect x="550" y="30" width="12" height="14" fill="#22c55e"/></g>
+            </g>
+
+            <!-- Cyan VWAP Line (progressive stroke-dashoffset) -->
+            <polyline id="an-vwap" fill="none" stroke="#22d3ee" stroke-width="2.1"
               points="36,226 64,218 86,209 108,200 130,192 152,185 174,180 214,177 258,175 302,174 346,173 390,172 412,171 448,167 478,161 504,154 556,146"/>
-            <text x="38" y="201" fill="#22d3ee" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700">VWAP</text>
-            <text x="315" y="191" fill="#22d3ee" font-family="system-ui,sans-serif" font-size="10">Holds above VWAP</text>
+            <text id="an-vwap-lbl" x="38" y="201" fill="#22d3ee" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700" opacity="0">VWAP</text>
+            <text id="an-vwap-hold" x="315" y="191" fill="#22d3ee" font-family="system-ui,sans-serif" font-size="10" opacity="0">Holds above VWAP</text>
 
-            <!-- Volume Bars -->
-            <g>
-              <rect x="37" y="310" width="10" height="15" fill="rgba(34,197,94,.5)"/>
-              <rect x="59" y="298" width="10" height="27" fill="rgba(34,197,94,.5)"/>
-              <rect x="81" y="286" width="10" height="39" fill="rgba(34,197,94,.5)"/>
-              <rect x="103" y="274" width="10" height="51" fill="rgba(34,197,94,.5)"/>
-              <rect x="125" y="282" width="10" height="43" fill="rgba(34,197,94,.5)"/>
-              <rect x="147" y="268" width="10" height="57" fill="rgba(34,197,94,.5)"/>
-              <rect x="169" y="290" width="10" height="35" fill="rgba(34,197,94,.5)"/>
+            <!-- Volume Bars: Phase 1 -->
+            <g id="an-p1-vol">
+              <rect class="v-p1" x="37" y="310" width="10" height="15" fill="rgba(34,197,94,.5)"/>
+              <rect class="v-p1" x="59" y="298" width="10" height="27" fill="rgba(34,197,94,.5)"/>
+              <rect class="v-p1" x="81" y="286" width="10" height="39" fill="rgba(34,197,94,.5)"/>
+              <rect class="v-p1" x="103" y="274" width="10" height="51" fill="rgba(34,197,94,.5)"/>
+              <rect class="v-p1" x="125" y="282" width="10" height="43" fill="rgba(34,197,94,.5)"/>
+              <rect class="v-p1" x="147" y="268" width="10" height="57" fill="rgba(34,197,94,.5)"/>
+              <rect class="v-p1" x="169" y="290" width="10" height="35" fill="rgba(34,197,94,.5)"/>
+            </g>
 
-              <!-- Declining base volume -->
-              <rect x="209" y="294" width="10" height="31" fill="rgba(239,68,68,.5)"/>
-              <rect x="231" y="298" width="10" height="27" fill="rgba(239,68,68,.5)"/>
-              <rect x="253" y="302" width="10" height="23" fill="rgba(34,197,94,.5)"/>
-              <rect x="275" y="306" width="10" height="19" fill="rgba(239,68,68,.5)"/>
-              <rect x="297" y="309" width="10" height="16" fill="rgba(34,197,94,.5)"/>
-              <rect x="319" y="312" width="10" height="13" fill="rgba(239,68,68,.5)"/>
-              <rect x="341" y="314" width="10" height="11" fill="rgba(34,197,94,.5)"/>
-              <rect x="363" y="316" width="10" height="9" fill="rgba(34,197,94,.5)"/>
-              <rect x="385" y="317" width="10" height="8" fill="rgba(239,68,68,.5)"/>
-              <rect x="407" y="318" width="10" height="7" fill="rgba(34,197,94,.5)"/>
+            <!-- Volume Bars: Phase 2 -->
+            <g id="an-p2-vol">
+              <rect class="v-p2" x="209" y="294" width="10" height="31" fill="rgba(239,68,68,.5)"/>
+              <rect class="v-p2" x="231" y="298" width="10" height="27" fill="rgba(239,68,68,.5)"/>
+              <rect class="v-p2" x="253" y="302" width="10" height="23" fill="rgba(34,197,94,.5)"/>
+              <rect class="v-p2" x="275" y="306" width="10" height="19" fill="rgba(239,68,68,.5)"/>
+              <rect class="v-p2" x="297" y="309" width="10" height="16" fill="rgba(34,197,94,.5)"/>
+              <rect class="v-p2" x="319" y="312" width="10" height="13" fill="rgba(239,68,68,.5)"/>
+              <rect class="v-p2" x="341" y="314" width="10" height="11" fill="rgba(34,197,94,.5)"/>
+              <rect class="v-p2" x="363" y="316" width="10" height="9" fill="rgba(34,197,94,.5)"/>
+              <rect class="v-p2" x="385" y="317" width="10" height="8" fill="rgba(239,68,68,.5)"/>
+              <rect class="v-p2" x="407" y="318" width="10" height="7" fill="rgba(34,197,94,.5)"/>
+            </g>
 
-              <!-- Gold Breakout Volume Bar -->
-              <rect x="442" y="256" width="12" height="69" fill="#f59e0b"/>
-              <text x="448" y="251" fill="#fbbf24" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700" text-anchor="middle">4.2x</text>
-              <rect x="472" y="268" width="12" height="57" fill="rgba(34,197,94,.55)"/>
-              <rect x="498" y="262" width="12" height="63" fill="rgba(34,197,94,.55)"/>
-              <rect x="550" y="274" width="12" height="51" fill="rgba(34,197,94,.55)"/>
+            <!-- Gold Breakout Volume Bar -->
+            <g id="an-bo-vol-group" opacity="0">
+              <rect id="an-bo-vol" x="442" y="325" width="12" height="0" fill="#f59e0b"/>
+              <text id="an-bo-vol-lbl" x="448" y="251" fill="#fbbf24" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700" text-anchor="middle">4.2x</text>
+            </g>
+
+            <!-- Volume Bars: Phase 4 -->
+            <g id="an-p4-vol">
+              <rect class="v-p4" x="472" y="268" width="12" height="57" fill="rgba(34,197,94,.55)"/>
+              <rect class="v-p4" x="498" y="262" width="12" height="63" fill="rgba(34,197,94,.55)"/>
+              <rect class="v-p4" x="550" y="274" width="12" height="51" fill="rgba(34,197,94,.55)"/>
             </g>
 
             <!-- Base avg vol dashed line -->
-            <line x1="200" y1="308" x2="435" y2="308" stroke="#22d3ee" stroke-width="1.2" stroke-dasharray="3 3"/>
-            <text x="206" y="290" fill="#22d3ee" font-family="ui-monospace,Consolas,monospace" font-size="9.5">Declining vol (-49% to -75%)</text>
+            <g id="an-base-vol-lbl" opacity="0">
+              <line x1="200" y1="308" x2="435" y2="308" stroke="#22d3ee" stroke-width="1.2" stroke-dasharray="3 3"/>
+              <text x="206" y="290" fill="#22d3ee" font-family="ui-monospace,Consolas,monospace" font-size="9.5">Declining vol (-49% to -75%)</text>
+            </g>
             <text x="606" y="258" fill="#5c7290" font-family="ui-monospace,Consolas,monospace" font-size="10">VOL</text>
 
             <!-- Phase labels along bottom -->
             <g fill="#5c7290" font-family="system-ui,sans-serif" font-size="10" text-anchor="middle">
-              <text x="108" y="342">1. Momentum Surge</text>
-              <text x="318" y="342">2. Tight Base &amp; Dry Vol</text>
-              <text x="456" y="342">3. Breakout</text>
-              <text x="556" y="342">4. Halt Trail</text>
+              <text id="an-lbl-1" x="108" y="342">1. Momentum Surge</text>
+              <text id="an-lbl-2" x="318" y="342">2. Tight Base &amp; Dry Vol</text>
+              <text id="an-lbl-3" x="456" y="342">3. Breakout</text>
+              <text id="an-lbl-4" x="556" y="342">4. Halt Trail</text>
             </g>
           </svg>
+        </div>
+
+        <div class="anim-bar">
+          <button type="button" class="anim-btn primary" id="an-play">Pause</button>
+          <button type="button" class="anim-btn" id="an-replay">Replay</button>
+          <button type="button" class="anim-btn" id="an-speed">1x</button>
+        </div>
+        <div class="anim-phases" role="group" aria-label="Jump to setup phase">
+          <button type="button" class="phase-pill" data-jump="0.00">1. Surge</button>
+          <button type="button" class="phase-pill" data-jump="0.28">2. Base &amp; Dry Vol</button>
+          <button type="button" class="phase-pill entry" data-jump="0.58">3. ENTRY Trigger</button>
+          <button type="button" class="phase-pill halt" data-jump="0.80">4. Halt Trail</button>
+        </div>
+        <div class="anim-progress" aria-hidden="true"><div class="anim-progress-fill" id="an-progress"></div></div>
+        <div class="anim-caption" id="an-caption" aria-live="polite">
+          <span class="badge b-cyan c-badge">Phase 1</span>
+          <span><strong>Initial momentum surge</strong> draws attention on unusual volume while VWAP rises below price.</span>
         </div>
       </div>
 
@@ -846,6 +930,227 @@ BASE_VOL_DECLINE_MAX_RATIO=0.85      BREAKOUT_VOL_MULT=2.5    BREAKOUT_TICK_OFFS
     calc();
   }));
   calc();
+})();
+
+// Step-by-step Entry Playbook Animation
+(function(){
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const DURATION = 9200; // ms at 1x
+  const HOLD_END = 2200; // pause on completed frame before looping
+  const clamp = (v, a=0, b=1) => Math.max(a, Math.min(b, v));
+  const easeOut = t => 1 - Math.pow(1 - clamp(t), 3);
+
+  const p1C = Array.from(document.querySelectorAll('.c-p1'));
+  const p1V = Array.from(document.querySelectorAll('.v-p1'));
+  const p2C = Array.from(document.querySelectorAll('.c-p2'));
+  const p2V = Array.from(document.querySelectorAll('.v-p2'));
+  const p4C = Array.from(document.querySelectorAll('.c-p4'));
+  const p4V = Array.from(document.querySelectorAll('.v-p4'));
+
+  const vwap = document.getElementById('an-vwap');
+  const vwapLen = vwap.getTotalLength();
+  vwap.style.strokeDasharray = vwapLen;
+
+  const baseBox = document.getElementById('an-base-box');
+  const baseVolLbl = document.getElementById('an-base-vol-lbl');
+  const vwapLbl = document.getElementById('an-vwap-lbl');
+  const vwapHold = document.getElementById('an-vwap-hold');
+  const boGroup = document.getElementById('an-bo-group');
+  const boWick = document.getElementById('an-bo-wick');
+  const boBody = document.getElementById('an-bo-body');
+  const boArrow = document.getElementById('an-bo-arrow');
+  const boLbl = document.getElementById('an-bo-lbl');
+  const boVolGroup = document.getElementById('an-bo-vol-group');
+  const boVol = document.getElementById('an-bo-vol');
+  const boVolLbl = document.getElementById('an-bo-vol-lbl');
+  const entryLines = document.getElementById('an-entry-lines');
+  const entryGlow = document.getElementById('an-en-glow');
+  const riskBracket = document.getElementById('an-risk-bracket');
+  const entryDot = document.getElementById('an-entry-dot');
+  const ring1 = document.getElementById('an-ring-1');
+  const ring2 = document.getElementById('an-ring-2');
+  const entryToast = document.getElementById('an-entry-toast');
+  const haltGroup = document.getElementById('an-halt-group');
+  const haltRing = document.getElementById('an-halt-ring');
+
+  const lbls = [1,2,3,4].map(i => document.getElementById('an-lbl-' + i));
+  const pills = Array.from(document.querySelectorAll('.phase-pill'));
+  const progressFill = document.getElementById('an-progress');
+  const caption = document.getElementById('an-caption');
+  const playBtn = document.getElementById('an-play');
+  const replayBtn = document.getElementById('an-replay');
+  const speedBtn = document.getElementById('an-speed');
+
+  const CAPTIONS = [
+    ['b-cyan', 'Phase 1', '<strong>Initial momentum surge</strong> draws attention on unusual volume while cyan VWAP rises below price.'],
+    ['b-cyan', 'Phase 2', '<strong>Tight consolidation above VWAP</strong> as volume contracts (-49% to -75%). Wait patiently — do not chase yet.'],
+    ['b-up',   'ENTRY',   '<strong>Breakout trigger!</strong> Candle pierces $5.93 on 4.2x volume → Enter <strong>$5.94</strong>, Stop <strong>$5.38</strong> (89 sh for $50 risk).'],
+    ['b-amber','Halt Trail','<strong>Upside halt at $7.09!</strong> Tightens trailing stop to <strong>$7.08</strong> while pre-trade sizing stays locked to initial risk.']
+  ];
+
+  let p = reduceMotion ? 1 : 0;
+  let playing = !reduceMotion;
+  let speed = 1;
+  let holdAcc = 0;
+  let lastTs = null;
+  let lastPhase = -1;
+
+  function renderFrame(t){
+    progressFill.style.width = (t * 100).toFixed(2) + '%';
+
+    // Determine active phase
+    const ph = t < 0.28 ? 0 : t < 0.56 ? 1 : t < 0.79 ? 2 : 3;
+    if(ph !== lastPhase){
+      lastPhase = ph;
+      pills.forEach((el, i) => el.classList.toggle('active', i === ph));
+      lbls.forEach((el, i) => {
+        el.setAttribute('fill', i === ph ? (i === 2 ? '#22c55e' : i === 3 ? '#f59e0b' : '#22d3ee') : '#5c7290');
+        el.setAttribute('font-weight', i === ph ? '700' : '400');
+      });
+      const [cls, badge, txt] = CAPTIONS[ph];
+      caption.innerHTML = `<span class="badge ${cls} c-badge">${badge}</span><span>${txt}</span>`;
+    }
+
+    // VWAP progressive draw
+    const vwapProg = easeOut(clamp(t / 0.88));
+    vwap.style.strokeDashoffset = vwapLen * (1 - vwapProg);
+    vwapLbl.setAttribute('opacity', clamp(t / 0.08));
+
+    // Phase 1 candles & vol (0.00 -> 0.26)
+    p1C.forEach((g, i) => {
+      const a = clamp((t - i * 0.032) / 0.05);
+      g.setAttribute('opacity', a);
+      p1V[i].setAttribute('opacity', a);
+    });
+
+    // Phase 2 base candles & vol (0.26 -> 0.50)
+    p2C.forEach((g, i) => {
+      const a = clamp((t - 0.26 - i * 0.021) / 0.04);
+      g.setAttribute('opacity', a);
+      p2V[i].setAttribute('opacity', a);
+    });
+    const boxA = easeOut(clamp((t - 0.34) / 0.14));
+    baseBox.setAttribute('opacity', boxA);
+    baseVolLbl.setAttribute('opacity', boxA);
+    vwapHold.setAttribute('opacity', boxA);
+
+    // Phase 3 Breakout & ENTRY trigger (0.55 -> 0.79)
+    const boGrow = easeOut(clamp((t - 0.56) / 0.075));
+    boGroup.setAttribute('opacity', t >= 0.55 ? 1 : 0);
+    boBody.setAttribute('y', 129 - 50 * boGrow);
+    boBody.setAttribute('height', 50 * boGrow);
+    boWick.setAttribute('y1', 129 - 55 * boGrow);
+    boWick.setAttribute('y2', 132);
+    const arrowA = clamp((t - 0.61) / 0.04);
+    boArrow.setAttribute('opacity', arrowA);
+    boLbl.setAttribute('opacity', arrowA);
+
+    boVolGroup.setAttribute('opacity', t >= 0.55 ? 1 : 0);
+    const vGrow = easeOut(clamp((t - 0.56) / 0.075));
+    boVol.setAttribute('y', 325 - 69 * vGrow);
+    boVol.setAttribute('height', 69 * vGrow);
+    boVolLbl.setAttribute('opacity', arrowA);
+
+    const linesA = easeOut(clamp((t - 0.58) / 0.07));
+    entryLines.setAttribute('opacity', linesA);
+    riskBracket.setAttribute('opacity', easeOut(clamp((t - 0.61) / 0.07)));
+    entryDot.setAttribute('opacity', arrowA);
+    entryToast.setAttribute('opacity', easeOut(clamp((t - 0.60) / 0.06)));
+
+    // Entry horizontal luminous sweep
+    if(t >= 0.58 && t <= 0.74){
+      const sw = (t - 0.58) / 0.16;
+      const xEnd = 20 + sw * 580;
+      const xStart = Math.max(20, xEnd - 150);
+      entryGlow.setAttribute('x1', xStart);
+      entryGlow.setAttribute('x2', xEnd);
+      entryGlow.setAttribute('opacity', Math.sin(sw * Math.PI) * 0.85);
+    } else {
+      entryGlow.setAttribute('opacity', 0);
+    }
+
+    // Concentric sonar pulse rings radiating from breakout entry (448, 104)
+    if(t >= 0.60 && t <= 0.84){
+      const rp1 = clamp((t - 0.60) / 0.16);
+      ring1.setAttribute('r', 5 + rp1 * 38);
+      ring1.setAttribute('opacity', rp1 < 1 ? (1 - rp1) * 0.95 : 0);
+
+      const rp2 = clamp((t - 0.64) / 0.17);
+      ring2.setAttribute('r', 5 + rp2 * 52);
+      ring2.setAttribute('opacity', t >= 0.64 && rp2 < 1 ? (1 - rp2) * 0.8 : 0);
+    } else {
+      ring1.setAttribute('opacity', 0);
+      ring2.setAttribute('opacity', 0);
+    }
+
+    // Phase 4 Push to Halt & Halt Trail (0.79 -> 1.00)
+    p4C.forEach((g, i) => {
+      const a = clamp((t - 0.79 - i * 0.055) / 0.045);
+      g.setAttribute('opacity', a);
+      p4V[i].setAttribute('opacity', a);
+    });
+    const haltA = easeOut(clamp((t - 0.85) / 0.06));
+    haltGroup.setAttribute('opacity', haltA);
+    if(t >= 0.86 && t <= 0.99){
+      const hp = clamp((t - 0.86) / 0.12);
+      haltRing.setAttribute('r', 5 + hp * 30);
+      haltRing.setAttribute('opacity', hp < 1 ? (1 - hp) * 0.9 : 0);
+    } else {
+      haltRing.setAttribute('opacity', 0);
+    }
+  }
+
+  function tick(ts){
+    if(lastTs === null) lastTs = ts;
+    const dt = ts - lastTs;
+    lastTs = ts;
+    if(playing){
+      if(p < 1){
+        p = Math.min(1, p + (dt * speed) / DURATION);
+        renderFrame(p);
+      } else {
+        holdAcc += dt;
+        if(holdAcc >= HOLD_END){
+          holdAcc = 0;
+          p = 0;
+          lastPhase = -1;
+          renderFrame(0);
+        }
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  playBtn.addEventListener('click', () => {
+    playing = !playing;
+    playBtn.textContent = playing ? 'Pause' : 'Play';
+    playBtn.classList.toggle('primary', playing);
+    if(playing && p >= 1){ p = 0; holdAcc = 0; lastPhase = -1; }
+  });
+  replayBtn.addEventListener('click', () => {
+    p = 0; holdAcc = 0; lastPhase = -1; playing = true;
+    playBtn.textContent = 'Pause';
+    playBtn.classList.add('primary');
+    renderFrame(0);
+  });
+  speedBtn.addEventListener('click', () => {
+    speed = speed === 1 ? 2 : 1;
+    speedBtn.textContent = speed + 'x';
+  });
+  pills.forEach(btn => {
+    btn.addEventListener('click', () => {
+      p = Number(btn.dataset.jump) || 0;
+      holdAcc = 0; lastPhase = -1;
+      // Show peak of phase when jumping to ENTRY Trigger for instant visual impact
+      if(p >= 0.57 && p < 0.75) p = 0.65;
+      if(p >= 0.80) p = 0.92;
+      renderFrame(p);
+    });
+  });
+
+  if(reduceMotion){ playBtn.textContent = 'Play'; playBtn.classList.remove('primary'); }
+  renderFrame(p);
+  requestAnimationFrame(tick);
 })();
 </script>
 </body>
