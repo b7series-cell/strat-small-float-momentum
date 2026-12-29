@@ -157,6 +157,12 @@ class Scanner:
             return
 
         vol_delta = max(0.0, q.volume - s.cum_vol)
+        # Webull snapshots carry cumulative session HOD, NOT the current 1m bar's high.
+        # Only feed q.high into the tick when it makes a genuinely new session high.
+        is_new_session_high = s.session_high > 0 and q.high > s.session_high
+        if vol_delta == 0 and q.price == s.last and not is_new_session_high:
+            return
+        tick_high = max(q.price, q.high) if is_new_session_high else q.price
         sec_start = (ts_ms // 1000) * 1000
         agg = {
             "ev": "A",
@@ -165,7 +171,7 @@ class Scanner:
             "av": max(s.cum_vol, q.volume),
             "o": q.price,
             "c": q.price,
-            "h": max(q.price, q.high),
+            "h": tick_high,
             "l": q.price,
             "s": sec_start,
             "e": sec_start + 1000,

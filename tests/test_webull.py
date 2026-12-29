@@ -236,3 +236,63 @@ def test_scanner_webull_quote_adapter_and_m1_breakout_alert():
     sc.engine.apply_backfill("JEM", bars + [bo_bar], emit_alerts=True)
     assert len(sc.engine.alerts["breakouts"]) == 1
     assert sc.engine.alerts["breakouts"][0]["sym"] == "JEM"
+
+
+def test_webull_quote_does_not_paint_old_session_hod_onto_new_candles():
+    s = Settings(data_provider="webull", webull_app_key="k", webull_app_secret="sec")
+    sc = Scanner(s)
+    sc.engine.trading_date = "2026-12-29"
+    sc.engine.load_types({"SGLY": "CS"})
+    sc.engine.load_daily({"SGLY": {"avg_vol": 500_000, "prev_close": 5.09, "prev_high": 5.30}})
+
+    # Earlier baseline establishes session HOD of $6.65
+    q0 = quote_from_snapshot(
+        {
+            "symbol": "SGLY", "price": "5.90", "pre_close": "5.09",
+            "high": "6.65", "volume": "300000", "out_standing_shares": "600000",
+            "last_trade_time": _ms(2026, 12, 29, 7, 25),
+        },
+        date(2026, 12, 29),
+    )
+    sc.apply_webull_quote("SGLY", q0, emit_alerts=False)
+    assert sc.engine.syms["SGLY"].session_high == 6.65
+
+    # Next minute prints at $5.80 with stale cumulative session HOD $6.65 -> candle high must be $5.80
+    q1 = quote_from_snapshot(
+        {
+            "symbol": "SGLY", "price": "5.80", "pre_close": "5.09",
+            "high": "6.65", "volume": "305000", "out_standing_shares": "600000",
+            "last_trade_time": _ms(2026, 12, 29, 7, 30),
+        },
+        date(2026, 12, 29),
+    )
+    sc.apply_webull_quote("SGLY", q1, emit_alerts=True)
+    sym = sc.engine.syms["SGLY"]
+    assert sym.bar_h == 5.80
+    assert sym.session_high == 6.65
+
+    # Identical duplicate snapshot in a new minute (no new vol/price/high) must not open an empty bar
+    q_dup = quote_from_snapshot(
+        {
+            "symbol": "SGLY", "price": "5.80", "pre_close": "5.09",
+            "high": "6.65", "volume": "305000", "out_standing_shares": "600000",
+            "last_trade_time": _ms(2026, 12, 29, 7, 31),
+        },
+        date(2026, 12, 29),
+    )
+    prev_bar_min = sym.bar_min
+    sc.apply_webull_quote("SGLY", q_dup, emit_alerts=True)
+    assert sym.bar_min == prev_bar_min
+
+    # Genuine new session high ($6.75) updates both bar high and session_high
+    q_nh = quote_from_snapshot(
+        {
+            "symbol": "SGLY", "price": "6.70", "pre_close": "5.09",
+            "high": "6.75", "volume": "320000", "out_standing_shares": "600000",
+            "last_trade_time": _ms(2026, 12, 29, 7, 32),
+        },
+        date(2026, 12, 29),
+    )
+    sc.apply_webull_quote("SGLY", q_nh, emit_alerts=True)
+    assert sym.bar_h == 6.75
+    assert sym.session_high == 6.75
