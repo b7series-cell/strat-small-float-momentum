@@ -47,6 +47,9 @@ def test_healthz_state_and_chart_routes(monkeypatch):
         r = client.get("/")
         assert r.status_code == 200 and "Small Float Momentum" in r.text
 
+        r = client.get("/static/lightweight-charts.js")
+        assert r.status_code == 200 and "LightweightCharts" in r.text
+
         r = client.get("/api/state")
         assert r.status_code == 200
         body = r.json()

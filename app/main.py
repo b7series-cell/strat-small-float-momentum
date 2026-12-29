@@ -750,6 +750,15 @@ async def index():
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
 
+@app.get("/static/lightweight-charts.js")
+async def lightweight_charts_js():
+    return FileResponse(
+        STATIC / "lightweight-charts.js",
+        media_type="application/javascript",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.get("/healthz")
 async def healthz():
     return {"ok": True}
