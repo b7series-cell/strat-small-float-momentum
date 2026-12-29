@@ -1,0 +1,1087 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Small Float Momentum — Indicator &amp; Scanner</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%2307101c%27/%3E%3Cpath d=%27M2 12l3-3 2 1 3-3 4-4%27 stroke=%27%2322d3ee%27 stroke-width=%271.8%27 fill=%27none%27/%3E%3Cpath d=%27M2 10h6%27 stroke=%27%2322c55e%27 stroke-width=%271.2%27 stroke-dasharray=%272 1%27/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#07101c; --panel:#0c1726; --panel2:#101f33; --head:#12243b;
+  --line:#1c2c42; --line-soft:#142235;
+  --text:#e6eef8; --dim:#8398b5; --muted:#566b87;
+  --vwap:#22d3ee; --accent:#22d3ee; --blue:#4c8dff;
+  --up:#22c55e; --up-bg:rgba(34,197,94,.16); --up-dim:rgba(34,197,94,.42);
+  --down:#ef4444; --down-bg:rgba(239,68,68,.16); --down-dim:rgba(239,68,68,.42);
+  --warn:#f59e0b; --warn-bg:rgba(245,158,11,.18);
+  --base-fill:rgba(34,211,238,.08); --base-stroke:rgba(34,211,238,.65);
+  --mono:ui-monospace,"Cascadia Mono","SF Mono",Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow-x:clip}
+body{background:var(--bg);color:var(--text);font:12.5px/1.35 var(--sans);display:flex;flex-direction:column}
+
+header{
+  display:flex;align-items:center;gap:10px;padding:7px 12px;
+  border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap;flex-shrink:0
+}
+.brand{display:flex;align-items:center;gap:8px;margin-right:4px}
+.brand h1{font-size:14px;margin:0;font-weight:700;letter-spacing:.15px;color:var(--text)}
+.brand span{font-size:11px;color:var(--vwap);font-family:var(--mono);background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.28);padding:1px 6px;border-radius:4px}
+.pill{font-size:11px;padding:3px 8px;border-radius:99px;background:var(--panel2);color:var(--dim);border:1px solid var(--line);white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
+.pill b{color:var(--text);font-weight:600;font-family:var(--mono)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.dot.live{background:var(--up);box-shadow:0 0 6px var(--up)}
+.dot.bad{background:var(--down)}
+.dot.wait{background:var(--warn)}
+.spacer{flex:1}
+.risk-ctrl{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--dim);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:2px 7px}
+.risk-ctrl input{width:56px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:2px 5px;font:600 11.5px var(--mono);text-align:right}
+.risk-ctrl input:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--vwap);outline-offset:1px}
+button{font:inherit;font-size:11.5px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:4px 9px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--vwap)}
+button[aria-pressed=true],button.active{background:var(--vwap);border-color:var(--vwap);color:#04121e;font-weight:700}
+
+#banner{display:none;padding:6px 12px;background:#3a1919;color:#ffd0d0;border-bottom:1px solid #6b2a2a;font-size:12px;flex-shrink:0}
+#banner.demo{background:#2d2511;color:#ffe4a0;border-color:#634f1c}
+
+main{
+  flex:1;min-height:0;display:grid;gap:8px;padding:8px;
+  grid-template-columns:minmax(0,1.32fr) minmax(410px,1.0fr);
+  grid-template-rows:minmax(0,1fr);
+}
+@media (max-width:1100px){
+  body{height:auto}
+  main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}
+  .chart-card{min-height:540px}
+  .side-col{height:760px}
+}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.chart-card{min-height:0}
+.side-col{display:grid;grid-template-rows:minmax(0,1.18fr) minmax(0,.82fr);gap:8px;min-height:0}
+
+/* Chart Toolbar */
+.ctool{
+  display:flex;align-items:center;gap:8px;padding:6px 10px;
+  background:var(--head);border-bottom:1px solid var(--line);flex-wrap:wrap;flex-shrink:0
+}
+.sym-form{display:flex;align-items:center;gap:4px}
+.sym-form input{
+  width:78px;padding:4px 7px;background:var(--bg);color:var(--text);
+  border:1px solid var(--line);border-radius:5px;font:700 12.5px var(--mono);text-transform:uppercase
+}
+.badge{font:700 10.5px var(--sans);padding:2px 7px;border-radius:4px;white-space:nowrap;letter-spacing:.2px}
+.badge.IDLE{background:var(--panel2);color:var(--dim);border:1px solid var(--line)}
+.badge.BASING{background:rgba(34,211,238,.16);color:var(--vwap);border:1px solid rgba(34,211,238,.45)}
+.badge.BREAKOUT{background:var(--up-bg);color:var(--up);border:1px solid rgba(34,197,94,.45)}
+.badge.HALT_TRAIL{background:var(--warn-bg);color:var(--warn);border:1px solid rgba(245,158,11,.5)}
+.badge.HALT{background:#5b1c1c;color:#ffb4b4}
+.badge.RESUME{background:#14432a;color:#a7f3c4}
+.sc-tag{font:700 10px var(--mono);padding:1px 4px;border-radius:3px;background:rgba(76,141,255,.16);color:#93c5fd;border:1px solid rgba(76,141,255,.32);margin-left:3px}
+.qstats{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11.5px;color:var(--dim);flex-wrap:wrap}
+.qstats b{color:var(--text);font-weight:600}
+.qstats .up{color:var(--up)} .qstats .dn{color:var(--down)} .qstats .vw{color:var(--vwap)}
+.tf-grp{display:flex;gap:3px}
+.tf-grp button{padding:3px 7px;font:600 11px var(--mono)}
+.ov-grp{display:flex;gap:7px;align-items:center;font-size:11px;color:var(--dim);flex-wrap:wrap}
+.ov-grp label{display:inline-flex;align-items:center;gap:3px;cursor:pointer;user-select:none}
+.ov-grp input{margin:0;accent-color:var(--vwap)}
+.tv-link{color:var(--vwap);text-decoration:none;font-size:11px;font-weight:600;margin-left:2px}
+.tv-link:hover{text-decoration:underline}
+
+.quick-bar{
+  display:flex;align-items:center;gap:5px;padding:4px 10px;
+  border-bottom:1px solid var(--line-soft);background:var(--panel);overflow-x:auto;flex-shrink:0
+}
+.quick-bar .qlbl{font-size:10.5px;color:var(--muted);margin-right:2px;white-space:nowrap}
+.qchip{
+  font:700 11px var(--mono);padding:2px 7px;border-radius:4px;background:var(--panel2);
+  border:1px solid var(--line);color:var(--text);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:4px
+}
+.qchip:hover{border-color:var(--vwap)}
+.qchip.active{border-color:var(--vwap);background:rgba(34,211,238,.14);color:var(--vwap)}
+.qchip small{font-weight:500;color:var(--up)}
+.qchip.BASING small{color:var(--vwap)} .qchip.HALT_TRAIL small{color:var(--warn)}
+
+/* Canvas Area */
+.canvas-wrap{position:relative;flex:1;min-height:280px;background:var(--bg);overflow:hidden}
+#chart{display:block;width:100%;height:100%;cursor:crosshair}
+.xhair-tip{
+  position:absolute;top:8px;left:10px;pointer-events:none;
+  display:flex;gap:10px;flex-wrap:wrap;font:11px var(--mono);
+  background:rgba(7,16,28,.82);border:1px solid var(--line);padding:3px 8px;border-radius:5px;color:var(--dim)
+}
+.xhair-tip b{color:var(--text)}
+.empty-chart{
+  position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);
+  font-size:13px;pointer-events:none;text-align:center;padding:24px
+}
+
+/* Bottom HUD */
+.hud{
+  display:grid;grid-template-columns:minmax(0,1.2fr) minmax(260px,.85fr);gap:8px;
+  padding:8px 10px;background:var(--panel);border-top:1px solid var(--line);flex-shrink:0
+}
+@media (max-width:760px){ .hud{grid-template-columns:minmax(0,1fr)} }
+.hud-box{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+.hud-title{font-size:11px;font-weight:650;color:var(--dim);margin:0 0 6px;display:flex;justify-content:space-between;align-items:center}
+.chk-grid{display:flex;flex-wrap:wrap;gap:5px}
+.chk{
+  font-size:11px;padding:3px 7px;border-radius:4px;border:1px solid var(--line);
+  background:var(--bg);color:var(--dim);display:inline-flex;align-items:center;gap:5px;white-space:nowrap
+}
+.chk.ok{border-color:rgba(34,197,94,.42);background:rgba(34,197,94,.1);color:#b7f7cd}
+.chk.fail{border-color:rgba(239,68,68,.26);color:var(--dim)}
+.chk b{font-family:var(--mono);font-weight:600;color:var(--text)}
+.chk.ok b{color:#dcfce7}
+
+.risk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px 8px;font-family:var(--mono);font-size:11.5px}
+.rk-item{display:flex;flex-direction:column;gap:1px}
+.rk-item span{font:500 10px var(--sans);color:var(--dim)}
+.rk-item b{font-size:12px;color:var(--text)}
+.rk-item b.en{color:var(--vwap)} .rk-item b.st{color:var(--down)} .rk-item b.sh{color:var(--up)} .rk-item b.ht{color:var(--warn)}
+
+/* Right column tables & tabs */
+.tabs{display:flex;align-items:center;gap:2px;padding:5px 6px 0;background:var(--head);border-bottom:1px solid var(--line);overflow-x:auto;flex-shrink:0}
+.tab{
+  font-size:11px;font-weight:600;color:var(--dim);background:transparent;border:1px solid transparent;
+  border-bottom:0;border-radius:6px 6px 0 0;padding:5px 7px;cursor:pointer;display:inline-flex;align-items:center;gap:4px
+}
+.tab:hover{color:var(--text)}
+.tab.active{background:var(--panel);color:var(--vwap);border-color:var(--line)}
+.tab .cnt{font:700 10px var(--mono);background:var(--bg);color:var(--dim);padding:0 5px;border-radius:99px}
+.tab.active .cnt{background:rgba(34,211,238,.18);color:var(--vwap)}
+.filter-bar{padding:4px 10px;font-size:10.5px;color:var(--muted);border-bottom:1px solid var(--line-soft);background:var(--panel);flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scroll{overflow:auto;flex:1;min-height:0}
+table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:11px;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:var(--panel2);color:var(--dim);font:600 10px var(--sans);text-align:right;padding:4.5px 5px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
+td{padding:4px 5px;text-align:right;border-bottom:1px solid var(--line-soft);white-space:nowrap}
+th.l,td.l{text-align:left}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:rgba(34,211,238,.06)}
+tbody tr.selected{background:rgba(34,211,238,.14)}
+tbody tr.new td{animation:flash 1.4s ease-out}
+@keyframes flash{from{background:rgba(34,211,238,.36)}to{background:transparent}}
+td.sym{font-weight:700;color:var(--text)}
+td.t{color:var(--dim)} td.t small{color:var(--warn);margin-left:3px}
+.h1{background:rgba(34,197,94,.12)} .h2{background:rgba(34,197,94,.24)} .h3{background:rgba(34,197,94,.42);color:#fff}
+.f1{background:rgba(76,141,255,.12)} .f2{background:rgba(76,141,255,.26)} .f3{background:rgba(76,141,255,.44);color:#fff}
+.pos{color:var(--up)} .neg{color:var(--down)} .na{color:var(--muted)}
+.grade{font:700 10px var(--mono);padding:1px 5px;border-radius:3px;background:var(--up-bg);color:var(--up);border:1px solid rgba(34,197,94,.4)}
+.empty{padding:16px;color:var(--dim);text-align:center;font-family:var(--sans);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Small Float Momentum</h1>
+    <span>VWAP + Base Breakout</span>
+  </div>
+  <span class="pill"><span id="dot" class="dot wait"></span><b id="st-stream">connecting</b></span>
+  <span class="pill">Session <b id="st-session">-</b></span>
+  <span class="pill"><b id="st-clock">--:--:--</b> ET</span>
+  <span class="pill" id="st-data">-</span>
+  <span class="spacer"></span>
+  <label class="risk-ctrl" title="Fixed dollar risk used for share sizing">Risk $ <input id="inp-risk" type="number" min="5" max="100000" step="5" value="50"></label>
+  <button id="btn-sound" aria-pressed="false" title="Beep on breakout, PMH, HOD, or halt alerts">Sound off</button>
+</header>
+<div id="banner"></div>
+
+<main>
+  <!-- LEFT: INTERACTIVE INDICATOR CHART -->
+  <section class="card chart-card">
+    <div class="ctool">
+      <form class="sym-form" id="sym-form">
+        <input id="inp-sym" placeholder="TICKER" aria-label="Ticker symbol" autocomplete="off">
+        <button type="submit">Load</button>
+      </form>
+      <span id="ch-state" class="badge IDLE">IDLE</span>
+      <div class="qstats" id="ch-stats"></div>
+      <span class="spacer"></span>
+      <div class="tf-grp" role="group" aria-label="Timeframe">
+        <button data-tf="1" class="active">1m</button>
+        <button data-tf="2">2m</button>
+        <button data-tf="5">5m</button>
+      </div>
+      <div class="ov-grp">
+        <label><input type="checkbox" data-ov="vwap" checked>VWAP</label>
+        <label><input type="checkbox" data-ov="base" checked>Base</label>
+        <label><input type="checkbox" data-ov="plan" checked>Entry/Stop</label>
+        <label><input type="checkbox" data-ov="levels" checked>PMH/PDH/HOD</label>
+        <label><input type="checkbox" data-ov="halts" checked>Halts</label>
+      </div>
+      <button id="btn-reset-zoom" title="Reset zoom and pan">Fit</button>
+      <a id="tv-link" class="tv-link" target="_blank" rel="noopener" href="https://www.tradingview.com/">TV</a>
+    </div>
+    <div class="quick-bar" id="quick-bar"><span class="qlbl">Active setups:</span><span class="na" style="font-size:11px">Waiting for data...</span></div>
+    <div class="canvas-wrap" id="canvas-wrap">
+      <canvas id="chart"></canvas>
+      <div class="xhair-tip" id="xhair-tip">Hover chart for OHLCV &amp; VWAP · Scroll to zoom · Drag to pan</div>
+      <div class="empty-chart" id="empty-chart">Select a ticker from a scanner or search above to inspect VWAP, consolidation bases, and volume-confirmed breakouts.</div>
+    </div>
+    <div class="hud">
+      <div class="hud-box">
+        <div class="hud-title"><span>Setup Qualification Checklist</span><span id="chk-score" style="font-family:var(--mono);color:var(--vwap)">-</span></div>
+        <div class="chk-grid" id="chk-grid"><span class="na" style="font-size:11px">No symbol selected</span></div>
+      </div>
+      <div class="hud-box">
+        <div class="hud-title"><span>Risk &amp; Position Size</span><span id="rk-src" class="na" style="font-size:10.5px">-</span></div>
+        <div class="risk-grid" id="risk-grid">
+          <div class="rk-item"><span>Entry</span><b class="en">-</b></div>
+          <div class="rk-item"><span>Stop</span><b class="st">-</b></div>
+          <div class="rk-item"><span>Risk / Sh</span><b>-</b></div>
+          <div class="rk-item"><span>Shares</span><b class="sh">-</b></div>
+          <div class="rk-item"><span>Pos Value</span><b>-</b></div>
+          <div class="rk-item"><span>2R Target</span><b>-</b></div>
+          <div class="rk-item"><span>3R Target</span><b>-</b></div>
+          <div class="rk-item"><span>Halt Trail</span><b class="ht">-</b></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT: SCANNERS & ALERTS -->
+  <div class="side-col">
+    <section class="card">
+      <div class="tabs" id="scan-tabs">
+        <button class="tab active" data-scan="setups">Setups <span class="cnt" id="c-setups">0</span></button>
+        <button class="tab" data-scan="pm_movers">S1 PM <span class="cnt" id="c-pm_movers">0</span></button>
+        <button class="tab" data-scan="rvol_movers">S2 RVOL <span class="cnt" id="c-rvol_movers">0</span></button>
+        <button class="tab" data-scan="near_high_vwap">S3 Near HOD <span class="cnt" id="c-near_high_vwap">0</span></button>
+        <button class="tab" data-scan="gappers">Gappers <span class="cnt" id="c-gappers">0</span></button>
+      </div>
+      <div class="filter-bar" id="scan-filter">Active consolidation bases, volume-confirmed breakouts &amp; halt trails</div>
+      <div class="scroll">
+        <table><thead id="scan-thead"></thead><tbody id="scan-tbody"></tbody></table>
+        <div class="empty" id="scan-empty">No matches yet.</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="tabs" id="alert-tabs">
+        <button class="tab active" data-alert="breakouts">Breakouts <span class="cnt" id="c-breakouts">0</span></button>
+        <button class="tab" data-alert="hod">HOD <span class="cnt" id="c-hod">0</span></button>
+        <button class="tab" data-alert="pmh">PMH <span class="cnt" id="c-pmh">0</span></button>
+        <button class="tab" data-alert="halts">Halts <span class="cnt" id="c-halts">0</span></button>
+      </div>
+      <div class="filter-bar" id="alert-filter">Volume-confirmed breakouts above tight above-VWAP consolidation bases</div>
+      <div class="scroll">
+        <table><thead id="alert-thead"></thead><tbody id="alert-tbody"></tbody></table>
+        <div class="empty" id="alert-empty">Waiting for alerts...</div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const tfmt = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+const hmfmt = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hour12:false});
+const fmtTime = ms => tfmt.format(new Date(ms));
+const fmtHM = ms => hmfmt.format(new Date(ms));
+const na = '<span class="na">-</span>';
+const num = (v,d=2) => v==null ? na : Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtP = v => v==null ? '-' : (v<1 ? Number(v).toFixed(4) : Number(v).toFixed(2));
+const price = v => v==null ? na : fmtP(v);
+function big(v){
+  if(v==null) return na;
+  const a=Math.abs(v);
+  if(a>=1e9) return (v/1e9).toFixed(2)+'B';
+  if(a>=1e6) return (v/1e6).toFixed(2)+'M';
+  if(a>=1e3) return (v/1e3).toFixed(1)+'K';
+  return String(Math.round(v));
+}
+const heat = (v,a,b,c,p='h') => v==null ? '' : v>=c ? p+'3' : v>=b ? p+'2' : v>=a ? p+'1' : '';
+const floatCls = f => f==null ? '' : f<=5e6 ? 'f3' : f<=20e6 ? 'f2' : f<=50e6 ? 'f1' : '';
+const pct = v => v==null ? na : `<span class="${v<0?'neg':'pos'}">${v>=0?'+':''}${num(v)}%</span>`;
+
+// State
+let state = {
+  tables: {setups:[], pm_movers:[], rvol_movers:[], near_high_vwap:[], gappers:[]},
+  alerts: {breakouts:[], hod:[], pmh:[], halts:[]},
+  settings: null,
+  scanTab: 'setups',
+  alertTab: 'breakouts',
+  selectedSym: null,
+  tf: 1,
+  risk: 50,
+  chart: null,
+  overlays: {vwap:true, base:true, plan:true, levels:true, halts:true},
+  viewCount: 90,   // visible candles
+  viewEndOffset: 0 // candles scrolled back from right edge
+};
+
+let ws = null;
+let sound = false, actx = null, lastBeep = 0;
+let clockBase = 0, clockAt = 0;
+let flashIds = new Set();
+
+function beep(freq){
+  if(!sound || !actx || Date.now()-lastBeep<400) return;
+  lastBeep = Date.now();
+  const o=actx.createOscillator(), g=actx.createGain();
+  o.frequency.value=freq; o.connect(g); g.connect(actx.destination);
+  g.gain.setValueAtTime(.07,actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+.18);
+  o.start(); o.stop(actx.currentTime+.2);
+}
+
+$('btn-sound').onclick = () => {
+  sound = !sound;
+  $('btn-sound').setAttribute('aria-pressed', sound);
+  $('btn-sound').textContent = sound ? 'Sound on' : 'Sound off';
+  if(sound && !actx) actx = new (window.AudioContext||window.webkitAudioContext)();
+};
+
+function subscribeChart(sym, resetZoom=false){
+  if(!sym) return;
+  sym = sym.trim().toUpperCase();
+  if(!sym) return;
+  state.selectedSym = sym;
+  $('inp-sym').value = sym;
+  $('tv-link').href = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(sym)}`;
+  if(resetZoom){ state.viewEndOffset = 0; state.viewCount = 90; }
+  if(ws && ws.readyState === WebSocket.OPEN){
+    ws.send(JSON.stringify({action:'subscribe_chart', sym, tf:state.tf, risk:state.risk}));
+  } else {
+    fetch(`/api/chart/${encodeURIComponent(sym)}?tf=${state.tf}&risk=${state.risk}`)
+      .then(r=>r.json()).then(d => { state.chart = d; renderChartAll(); }).catch(()=>{});
+  }
+  renderQuickBar();
+  renderScanTable();
+  renderAlertTable();
+}
+
+$('sym-form').onsubmit = e => {
+  e.preventDefault();
+  subscribeChart($('inp-sym').value, true);
+};
+
+$('inp-risk').onchange = $('inp-risk').oninput = () => {
+  const v = Math.max(5, Number($('inp-risk').value) || 50);
+  state.risk = v;
+  if(state.selectedSym) subscribeChart(state.selectedSym, false);
+};
+
+document.querySelectorAll('.tf-grp button').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.tf-grp button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    state.tf = Number(btn.dataset.tf);
+    state.viewEndOffset = 0;
+    if(state.selectedSym) subscribeChart(state.selectedSym, false);
+  };
+});
+
+document.querySelectorAll('.ov-grp input').forEach(cb => {
+  cb.onchange = () => {
+    state.overlays[cb.dataset.ov] = cb.checked;
+    drawChart();
+  };
+});
+
+$('btn-reset-zoom').onclick = () => {
+  state.viewEndOffset = 0;
+  state.viewCount = 90;
+  drawChart();
+};
+
+document.querySelectorAll('#scan-tabs .tab').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#scan-tabs .tab').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    state.scanTab = btn.dataset.scan;
+    renderScanTable();
+  };
+});
+
+document.querySelectorAll('#alert-tabs .tab').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#alert-tabs .tab').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    state.alertTab = btn.dataset.alert;
+    renderAlertTable();
+  };
+});
+
+// Status & clock
+function renderStatus(s){
+  if(!s) return;
+  const ok = (s.stream==='live' || s.stream==='polling') && s.phase==='running';
+  $('dot').className = 'dot '+(ok?'live':(s.phase==='error'||s.stream==='auth failed'||s.phase==='no API key')?'bad':'wait');
+  const prov = s.provider ? s.provider + ' · ' : '';
+  $('st-stream').textContent = s.phase!=='running' ? (prov + s.phase) : (prov + s.stream);
+  $('st-session').textContent = s.session;
+  $('st-data').innerHTML = `<b>${s.symbols.toLocaleString()}</b> syms · <b>${big(s.aggs)}</b> msgs`+(s.backfill_left?` · backfill <b>${s.backfill_left}</b>`:'');
+  clockBase = s.now; clockAt = Date.now();
+  const b=$('banner'); const msg = s.error || (s.stream!=='live' && s.stream!=='polling' && s.stream_detail) || '';
+  if(msg){ b.className=''; b.textContent=msg; b.style.display='block'; }
+  else if(s.demo){ b.className='demo'; b.textContent='DEMO MODE — Simulated Massive feed (JEM, XHG, AKAN replay setups). Not live market data.'; b.style.display='block'; }
+  else if(s.delayed){ b.className='demo'; b.textContent=`DELAYED DATA — ${s.delayed} min behind real-time. LULD halts feed is disabled on delayed plans.`; b.style.display='block'; }
+  else b.style.display='none';
+}
+setInterval(()=>{ if(clockBase) $('st-clock').textContent = fmtTime(clockBase + Date.now()-clockAt); }, 500);
+
+// Quick bar of active setups
+function renderQuickBar(){
+  const bar = $('quick-bar');
+  const setups = state.tables.setups || [];
+  const list = setups.length ? setups.slice(0, 8) : (state.tables.rvol_movers || []).slice(0, 6);
+  if(!list.length){
+    bar.innerHTML = '<span class="qlbl">Active setups:</span><span class="na" style="font-size:11px">Scanning...</span>';
+    return;
+  }
+  bar.innerHTML = '<span class="qlbl">Active setups:</span>' + list.map(r => {
+    const act = r.sym === state.selectedSym ? 'active' : '';
+    const chg = r.gap!=null ? `${r.gap>=0?'+':''}${r.gap.toFixed(0)}%` : '';
+    return `<button class="qchip ${r.state||''} ${act}" data-sym="${r.sym}">${r.sym}<small>${r.state==='HALT_TRAIL'?'HALT':r.state==='BREAKOUT'?'BO':r.state==='BASING'?'BASE':chg}</small></button>`;
+  }).join('');
+  bar.querySelectorAll('.qchip').forEach(el => el.onclick = () => subscribeChart(el.dataset.sym, true));
+}
+
+function updateCounts(){
+  for(const k of ['setups','pm_movers','rvol_movers','near_high_vwap','gappers']){
+    const el = $('c-'+k); if(el) el.textContent = (state.tables[k]||[]).length;
+  }
+  for(const k of ['breakouts','hod','pmh','halts']){
+    const el = $('c-'+k); if(el) el.textContent = (state.alerts[k]||[]).length;
+  }
+}
+
+function filterText(tab){
+  const c = state.settings;
+  if(tab==='setups') return 'Halt Trail > Breakout > Basing (tight above-VWAP consolidation)';
+  if(tab==='pm_movers') return c ? `Video S1: $${c.pm_min_price}-$${c.pm_max_price} · Chg ≥ ${c.pm_min_chg_pct}% · PM vol ≥ ${big(c.pm_min_volume)} · float ≤ ${big(c.pm_max_float)}` : 'Video Scanner 1: Premarket low-float movers';
+  if(tab==='rvol_movers') return c ? `Video S2: $${c.rvol_scan_min_price}-$${c.rvol_scan_max_price} · Chg ≥ ${c.rvol_scan_min_chg_pct}% · Vol ≥ ${big(c.rvol_scan_min_volume)} · day RVOL ≥ ${c.rvol_scan_min_rvol}x` : 'Video Scanner 2: High relative volume';
+  if(tab==='near_high_vwap') return c ? `Video S3: $${c.nh_min_price}-$${c.nh_max_price} · Chg ≥ ${c.nh_min_chg_pct}% · Vol ≥ ${big(c.nh_min_volume)} · >VWAP · ≤${c.nh_max_dist_hod_pct}% off HOD` : 'Video Scanner 3: Near high of day above VWAP';
+  if(tab==='gappers') return c ? `Gappers: gap ≥ ${c.gap_min_pct}% · price ≥ $${c.gap_min_price} · vol ≥ ${big(c.gap_min_volume)}` : 'Top gap-ups';
+  if(tab==='breakouts') return 'Volume-confirmed breakouts above tight above-VWAP consolidation bases';
+  if(tab==='hod') return c ? `HOD momentum: $${c.hod_min_price}-$${c.hod_max_price} · float ≤ ${big(c.hod_max_float)} · chg ≥ ${c.hod_min_change_pct}% · rvol ≥ ${c.hod_min_rvol}` : 'New session highs';
+  if(tab==='pmh') return '1-min close over PMH + PDH on volume spike (9:30–9:45 ET)';
+  return 'LULD halt and resume events (Nasdaq-listed, real-time feed)';
+}
+
+function renderScanTable(){
+  const tab = state.scanTab;
+  const rows = state.tables[tab] || [];
+  $('scan-filter').textContent = filterText(tab);
+  $('scan-empty').style.display = rows.length ? 'none' : '';
+  const th = $('scan-thead'), tb = $('scan-tbody');
+
+  if(tab === 'setups'){
+    th.innerHTML = '<tr><th class="l">Symbol</th><th class="l">State</th><th>Price</th><th>Chg %</th><th>Base</th><th>Entry</th><th>Stop</th><th>Vol</th></tr>';
+    tb.innerHTML = rows.map(r => `<tr data-sym="${r.sym}" class="${r.sym===state.selectedSym?'selected':''}">
+      <td class="sym l">${r.sym}${(r.scanners||[]).map(s=>`<span class="sc-tag">${s}</span>`).join('')}</td>
+      <td class="l"><span class="badge ${r.state}">${r.state==='HALT_TRAIL'?'H-TRAIL':r.state}</span></td>
+      <td>${price(r.price)}</td><td>${pct(r.gap)}</td>
+      <td>${r.base_bars?`${r.base_bars}m`:na}</td>
+      <td style="color:var(--vwap)">${price(r.entry)}</td>
+      <td class="neg">${price(r.stop)}</td>
+      <td>${r.vol_mult?`<span class="grade">${r.vol_mult.toFixed(1)}x</span>`:(r.vol_decline_pct?`-${r.vol_decline_pct.toFixed(0)}%`:na)}</td>
+    </tr>`).join('');
+  } else if(tab === 'pm_movers'){
+    th.innerHTML = '<tr><th class="l">Symbol</th><th>Price</th><th>PM Chg</th><th>PM Vol</th><th>Float</th><th>VWAP</th><th class="l">State</th></tr>';
+    tb.innerHTML = rows.map(r => `<tr data-sym="${r.sym}" class="${r.sym===state.selectedSym?'selected':''}">
+      <td class="sym l">${r.sym}</td><td>${price(r.price)}</td><td class="${heat(r.pm_chg,20,40,80)}">${pct(r.pm_chg)}</td>
+      <td>${big(r.pm_vol)}</td><td class="${floatCls(r.float)}">${big(r.float)}</td><td style="color:var(--vwap)">${price(r.vwap)}</td>
+      <td class="l"><span class="badge ${r.state}">${r.state}</span></td>
+    </tr>`).join('');
+  } else if(tab === 'rvol_movers'){
+    th.innerHTML = '<tr><th class="l">Symbol</th><th>Price</th><th>Chg %</th><th>Vol</th><th>Day RVOL</th><th>Float</th><th class="l">State</th></tr>';
+    tb.innerHTML = rows.map(r => `<tr data-sym="${r.sym}" class="${r.sym===state.selectedSym?'selected':''}">
+      <td class="sym l">${r.sym}</td><td>${price(r.price)}</td><td class="${heat(r.gap,25,50,100)}">${pct(r.gap)}</td>
+      <td>${big(r.vol)}</td><td class="${heat(r.rvol_day,5,15,40)}">${num(r.rvol_day,1)}x</td><td class="${floatCls(r.float)}">${big(r.float)}</td>
+      <td class="l"><span class="badge ${r.state}">${r.state}</span></td>
+    </tr>`).join('');
+  } else if(tab === 'near_high_vwap'){
+    th.innerHTML = '<tr><th class="l">Symbol</th><th>Price</th><th>VWAP</th><th>Off HOD</th><th>Chg %</th><th>Vol</th><th class="l">State</th></tr>';
+    tb.innerHTML = rows.map(r => `<tr data-sym="${r.sym}" class="${r.sym===state.selectedSym?'selected':''}">
+      <td class="sym l">${r.sym}</td><td>${price(r.price)}</td><td style="color:var(--vwap)">${price(r.vwap)}</td>
+      <td class="${r.dist_hod<=5?'pos':''}">${r.dist_hod!=null?r.dist_hod.toFixed(1)+'%':na}</td>
+      <td>${pct(r.gap)}</td><td>${big(r.vol)}</td>
+      <td class="l"><span class="badge ${r.state}">${r.state}</span></td>
+    </tr>`).join('');
+  } else {
+    th.innerHTML = '<tr><th class="l">Symbol</th><th>Gap %</th><th>Price</th><th>Chg %</th><th>Vol</th><th>Float</th><th>PMH</th></tr>';
+    tb.innerHTML = rows.map(r => `<tr data-sym="${r.sym}" class="${r.sym===state.selectedSym?'selected':''}">
+      <td class="sym l">${r.sym}${r.halted?' <span class="badge HALT">H</span>':''}</td>
+      <td class="${heat(r.gap,5,20,50)}">${pct(r.gap)}</td><td>${price(r.price)}</td><td>${pct(r.chg)}</td>
+      <td>${big(r.vol)}</td><td class="${floatCls(r.float)}">${big(r.float)}</td><td>${price(r.pmh)}</td>
+    </tr>`).join('');
+  }
+  tb.querySelectorAll('tr').forEach(tr => tr.onclick = () => subscribeChart(tr.dataset.sym, true));
+}
+
+function renderAlertTable(){
+  const tab = state.alertTab;
+  const rows = state.alerts[tab] || [];
+  $('alert-filter').textContent = filterText(tab);
+  $('alert-empty').style.display = rows.length ? 'none' : '';
+  const th = $('alert-thead'), tb = $('alert-tbody');
+
+  if(tab === 'breakouts'){
+    th.innerHTML = '<tr><th class="l">Time</th><th class="l">Symbol</th><th>Grade</th><th>Entry</th><th>Stop</th><th>Vol x</th><th>Base</th></tr>';
+    tb.innerHTML = rows.map(a => `<tr data-sym="${a.sym}" class="${a.sym===state.selectedSym?'selected':''} ${flashIds.has(a.id)?'new':''}">
+      <td class="t l">${fmtTime(a.t)}</td><td class="sym l">${a.sym}</td>
+      <td><span class="grade">${a.grade||'B'}</span></td>
+      <td style="color:var(--vwap)">${price(a.entry)}</td><td class="neg">${price(a.stop)}</td>
+      <td class="${heat(a.vol_mult,2.5,4,7)}">${num(a.vol_mult,1)}x</td><td>${a.base_bars}m</td>
+    </tr>`).join('');
+  } else if(tab === 'hod'){
+    th.innerHTML = '<tr><th class="l">Time</th><th class="l">Symbol</th><th>Price</th><th>Vol</th><th>Float</th><th>RVOL</th><th>Chg %</th></tr>';
+    tb.innerHTML = rows.map(a => `<tr data-sym="${a.sym}" class="${a.sym===state.selectedSym?'selected':''} ${flashIds.has(a.id)?'new':''}">
+      <td class="t l">${fmtTime(a.t)}${a.count>1?`<small>${a.count}x</small>`:''}</td><td class="sym l">${a.sym}</td>
+      <td>${price(a.price)}</td><td>${big(a.vol)}</td><td class="${floatCls(a.float)}">${big(a.float)}</td>
+      <td class="${heat(a.rvol,2,5,10)}">${num(a.rvol,1)}</td><td class="${heat(a.gap,5,20,50)}">${pct(a.gap)}</td>
+    </tr>`).join('');
+  } else if(tab === 'pmh'){
+    th.innerHTML = '<tr><th class="l">Time</th><th class="l">Symbol</th><th>Close</th><th>PMH</th><th>PDH</th><th>RVOL</th><th>Chg %</th></tr>';
+    tb.innerHTML = rows.map(a => `<tr data-sym="${a.sym}" class="${a.sym===state.selectedSym?'selected':''} ${flashIds.has(a.id)?'new':''}">
+      <td class="t l">${fmtTime(a.t)}</td><td class="sym l">${a.sym}</td>
+      <td>${price(a.price)}</td><td>${price(a.pmh)}</td><td>${price(a.pdh)}</td>
+      <td class="${heat(a.rvol,1.5,3,6)}">${num(a.rvol,1)}</td><td>${pct(a.gap)}</td>
+    </tr>`).join('');
+  } else {
+    th.innerHTML = '<tr><th class="l">Time</th><th class="l">Symbol</th><th class="l">Event</th><th>Price</th><th>Chg %</th></tr>';
+    tb.innerHTML = rows.map(a => `<tr data-sym="${a.sym}" class="${a.sym===state.selectedSym?'selected':''} ${flashIds.has(a.id)?'new':''}">
+      <td class="t l">${fmtTime(a.t)}</td><td class="sym l">${a.sym}</td>
+      <td class="l"><span class="badge ${a.kind}">${a.kind}</span></td><td>${price(a.price)}</td><td>${pct(a.gap)}</td>
+    </tr>`).join('');
+  }
+  tb.querySelectorAll('tr').forEach(tr => tr.onclick = () => subscribeChart(tr.dataset.sym, true));
+}
+
+// Chart HUD rendering
+function renderChartHUD(){
+  const d = state.chart;
+  if(!d || !d.found){
+    $('ch-state').className = 'badge IDLE';
+    $('ch-state').textContent = 'NO DATA';
+    $('ch-stats').innerHTML = '';
+    $('chk-grid').innerHTML = '<span class="na" style="font-size:11px">Symbol not found yet</span>';
+    $('chk-score').textContent = '-';
+    return;
+  }
+  const st = d.halted ? 'HALT' : d.state;
+  $('ch-state').className = 'badge ' + st;
+  $('ch-state').textContent = st === 'HALT_TRAIL' ? 'HALT TRAIL' : st;
+  const q = d.quote || {};
+  const chgCls = (q.chg||0) >= 0 ? 'up' : 'dn';
+  $('ch-stats').innerHTML = `
+    <span><b>$${fmtP(q.price)}</b></span>
+    <span class="${chgCls}">${q.chg!=null?(q.chg>=0?'+':'')+q.chg.toFixed(1)+'%':'-'}</span>
+    <span class="vw">VWAP $${fmtP(q.vwap)}</span>
+    <span>Vol <b>${big(q.vol)}</b></span>
+    <span>Float <b>${big(q.float)}</b></span>
+    <span>RVOL <b>${q.rvol_day!=null?q.rvol_day.toFixed(1)+'x':'-'}</b></span>
+    ${(d.scanners||[]).map(s=>`<span class="sc-tag">${s}</span>`).join('')}
+  `;
+
+  const chks = d.checklist || [];
+  const passed = chks.filter(x=>x.ok).length;
+  $('chk-score').textContent = `${passed}/${chks.length} passed`;
+  $('chk-grid').innerHTML = chks.map(x => `<span class="chk ${x.ok?'ok':'fail'}">${x.ok?'✓':'·'} ${x.label} <b>${x.value}</b></span>`).join('');
+
+  const rk = d.risk_calc;
+  if(rk){
+    $('rk-src').textContent = rk.source==='HALT_TRAIL'?'Initial size · Halt trail active':rk.source==='BREAKOUT'?'Breakout plan':'Active base plan';
+    $('risk-grid').innerHTML = `
+      <div class="rk-item"><span>Entry</span><b class="en">$${fmtP(rk.entry)}</b></div>
+      <div class="rk-item"><span>Init Stop</span><b class="st">$${fmtP(rk.stop)}</b></div>
+      <div class="rk-item"><span>Risk / Sh</span><b>$${fmtP(rk.risk_per_share)}</b></div>
+      <div class="rk-item"><span>Shares ($${rk.risk_budget.toFixed(0)})</span><b class="sh">${rk.shares}</b></div>
+      <div class="rk-item"><span>Pos Value</span><b>$${rk.position_value.toLocaleString()}</b></div>
+      <div class="rk-item"><span>2R Target</span><b>$${fmtP(rk.target_2r)}</b></div>
+      <div class="rk-item"><span>3R Target</span><b>$${fmtP(rk.target_3r)}</b></div>
+      <div class="rk-item"><span>Halt Trail</span><b class="ht">${d.halt_trail?'$'+fmtP(d.halt_trail.trail_stop):'-'}</b></div>
+    `;
+  } else {
+    $('rk-src').textContent = 'No active base';
+    $('risk-grid').innerHTML = `
+      <div class="rk-item"><span>Entry</span><b class="en">-</b></div>
+      <div class="rk-item"><span>Stop</span><b class="st">-</b></div>
+      <div class="rk-item"><span>Risk / Sh</span><b>-</b></div>
+      <div class="rk-item"><span>Shares</span><b class="sh">-</b></div>
+      <div class="rk-item"><span>Pos Value</span><b>-</b></div>
+      <div class="rk-item"><span>2R Target</span><b>-</b></div>
+      <div class="rk-item"><span>3R Target</span><b>-</b></div>
+      <div class="rk-item"><span>Halt Trail</span><b class="ht">-</b></div>
+    `;
+  }
+}
+
+function renderChartAll(){
+  renderChartHUD();
+  drawChart();
+}
+
+// High-DPI Interactive Canvas 2D Candlestick + Indicator Chart
+const canvas = $('chart');
+const wrap = $('canvas-wrap');
+const ctx = canvas.getContext('2d');
+let xhair = null;
+let drag = null;
+let lastPlot = null;
+
+function barIndexForTime(bars, t){
+  if(!bars.length) return -1;
+  let best = 0, bestDiff = Math.abs(bars[0].t - t);
+  for(let i=1;i<bars.length;i++){
+    const d = Math.abs(bars[i].t - t);
+    if(d < bestDiff){ best = i; bestDiff = d; }
+  }
+  return best;
+}
+
+function drawChart(){
+  const dpr = window.devicePixelRatio || 1;
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  if(W <= 10 || H <= 10) return;
+  if(canvas.width !== Math.round(W*dpr) || canvas.height !== Math.round(H*dpr)){
+    canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr);
+  }
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+
+  const d = state.chart;
+  const bars = (d && d.bars) || [];
+  const vwaps = (d && d.vwaps) || [];
+  $('empty-chart').style.display = bars.length ? 'none' : 'grid';
+  if(!bars.length){ lastPlot = null; return; }
+
+  const padL = 12, padR = 72, padT = 30, padB = 24;
+  const plotW = W - padL - padR;
+  const totalH = H - padT - padB;
+  const priceH = Math.round(totalH * 0.72);
+  const gapH = 14;
+  const volTop = padT + priceH + gapH;
+  const volH = Math.max(40, totalH - priceH - gapH);
+
+  // Visible window
+  const maxView = Math.max(15, bars.length);
+  const count = Math.min(maxView, Math.max(20, state.viewCount));
+  const maxOffset = Math.max(0, bars.length - count);
+  state.viewEndOffset = Math.min(maxOffset, Math.max(0, state.viewEndOffset));
+  const end = bars.length - state.viewEndOffset;
+  const start = Math.max(0, end - count);
+  const visBars = bars.slice(start, end);
+  const visVwaps = vwaps.slice(start, end);
+  const n = visBars.length;
+  const rightSlots = state.viewEndOffset === 0 ? 2 : 0;
+  const stepX = plotW / Math.max(n + rightSlots, 1);
+  const bodyW = Math.max(2, Math.min(14, stepX * 0.66));
+
+  // Y scale (include candles, vwap, and visible key levels close to action)
+  let yMin = Infinity, yMax = -Infinity, vMax = 1;
+  for(let i=0;i<n;i++){
+    const b = visBars[i];
+    if(b.l < yMin) yMin = b.l;
+    if(b.h > yMax) yMax = b.h;
+    if(b.v > vMax) vMax = b.v;
+    if(state.overlays.vwap && visVwaps[i]!=null){
+      if(visVwaps[i] < yMin) yMin = visVwaps[i];
+      if(visVwaps[i] > yMax) yMax = visVwaps[i];
+    }
+  }
+  const activeBase = d.active_base;
+  const latestBo = (d.breakouts && d.breakouts.length) ? d.breakouts[d.breakouts.length-1] : null;
+  const refPrices = [];
+  if(state.overlays.plan){
+    if(latestBo){ refPrices.push(latestBo.entry, latestBo.stop); }
+    else if(activeBase){ refPrices.push(activeBase.range_high, activeBase.range_low); }
+    if(d.halt_trail){ refPrices.push(d.halt_trail.trail_stop); }
+  }
+  if(state.overlays.levels && d.levels){
+    [d.levels.pmh, d.levels.pdh, d.levels.hod].forEach(p => { if(p) refPrices.push(p); });
+  }
+  const span0 = Math.max(0.01, yMax - yMin);
+  refPrices.forEach(p => {
+    if(p >= yMin - span0 * 0.6 && p <= yMax + span0 * 0.6){
+      if(p < yMin) yMin = p;
+      if(p > yMax) yMax = p;
+    }
+  });
+  const padY = Math.max(0.01, (yMax - yMin) * 0.12);
+  yMin = Math.max(0, yMin - padY);
+  yMax = yMax + padY;
+
+  const yOf = p => padT + (1 - (p - yMin) / (yMax - yMin)) * priceH;
+  const xOf = idx => padL + (idx - start + 0.5) * stepX;
+  const vOf = v => volTop + volH - (v / (vMax * 1.12)) * volH;
+
+  lastPlot = {padL, padR, padT, padB, priceH, volTop, volH, start, end, stepX, yMin, yMax, bars, vwaps};
+
+  // Collect right-axis pills upfront so grey tick labels don't collide with them
+  const activePillYs = [];
+  const lastB = visBars[n-1];
+  if(lastB) activePillYs.push(yOf(lastB.c));
+  if(state.overlays.vwap && visVwaps[n-1] != null) activePillYs.push(yOf(visVwaps[n-1]));
+  if(state.overlays.plan && d.risk_calc){
+    [d.risk_calc.entry, d.risk_calc.stop, d.risk_calc.target_2r].forEach(p => { if(p>=yMin && p<=yMax) activePillYs.push(yOf(p)); });
+    if(d.halt_trail && d.halt_trail.trail_stop>=yMin && d.halt_trail.trail_stop<=yMax) activePillYs.push(yOf(d.halt_trail.trail_stop));
+  }
+
+  // Grid lines & right axis
+  ctx.strokeStyle = '#132135';
+  ctx.lineWidth = 1;
+  ctx.font = '10.5px ui-monospace, Consolas, monospace';
+  ctx.fillStyle = '#6f85a3';
+  ctx.textAlign = 'left';
+  const yTicks = 6;
+  for(let i=0;i<=yTicks;i++){
+    const p = yMin + (yMax - yMin) * (i / yTicks);
+    const y = Math.round(yOf(p)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W-padR, y); ctx.stroke();
+    const collides = activePillYs.some(py => Math.abs(py - y) < 12);
+    if(!collides) ctx.fillText(fmtP(p), W-padR+6, y+3);
+  }
+  // Separator between price & volume
+  ctx.strokeStyle = '#1c2c42';
+  ctx.beginPath(); ctx.moveTo(padL, volTop - 6.5); ctx.lineTo(W-padR, volTop - 6.5); ctx.stroke();
+  ctx.fillStyle = '#566b87';
+  ctx.fillText('VOL', W-padR+6, volTop + 10);
+  ctx.fillText(bigPlain(vMax), W-padR+6, volTop + 23);
+
+  // Time axis labels
+  const tStep = Math.max(1, Math.round(n / 7));
+  ctx.fillStyle = '#6f85a3';
+  ctx.textAlign = 'center';
+  for(let i=0;i<n;i+=tStep){
+    const x = padL + (i + 0.5) * stepX;
+    ctx.fillText(fmtHM(visBars[i].t), x, H - 7);
+  }
+
+  // Collect horizontal level labels (de-overlapped on left edge)
+  const leftLabels = [];
+  if(state.overlays.levels && d.levels){
+    const lvls = [
+      {k:'PMH', v:d.levels.pmh, c:'rgba(245,158,11,.65)'},
+      {k:'PDH', v:d.levels.pdh, c:'rgba(148,163,184,.5)'},
+      {k:'HOD', v:d.levels.hod, c:'rgba(34,197,94,.55)'}
+    ];
+    ctx.setLineDash([4,4]);
+    lvls.forEach(l => {
+      if(!l.v || l.v < yMin || l.v > yMax) return;
+      const y = Math.round(yOf(l.v)) + 0.5;
+      ctx.strokeStyle = l.c;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W-padR, y); ctx.stroke();
+      leftLabels.push({y, text:`${l.k} $${fmtP(l.v)}`, c:l.c});
+    });
+    ctx.setLineDash([]);
+  }
+
+  // Consolidation Base Box(es) (completed breakout bases + active base)
+  const boTimes = new Set((d.breakouts||[]).map(b => b.t));
+  if(state.overlays.base){
+    const boxes = [];
+    (d.breakouts||[]).forEach(bo => { if(bo.base) boxes.push({...bo.base, done:true, bo}); });
+    if(activeBase) boxes.push({...activeBase, done:false});
+    boxes.forEach(bx => {
+      const i0 = barIndexForTime(bars, bx.start_t);
+      const i1 = barIndexForTime(bars, bx.end_t);
+      if(i1 < start || i0 >= end) return;
+      const x1 = Math.max(padL, xOf(i0) - stepX*0.5);
+      const x2 = Math.min(W-padR, xOf(i1) + stepX*0.5);
+      const yTop = yOf(bx.range_high);
+      const yBot = yOf(bx.range_low);
+      ctx.fillStyle = 'rgba(34,211,238,0.08)';
+      ctx.fillRect(x1, yTop, Math.max(4, x2-x1), Math.max(2, yBot-yTop));
+      ctx.strokeStyle = 'rgba(34,211,238,0.7)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4,3]);
+      ctx.strokeRect(x1, yTop, Math.max(4, x2-x1), Math.max(2, yBot-yTop));
+      ctx.setLineDash([]);
+
+      // Labels for RANGE HIGH / RANGE LOW
+      ctx.font = 'bold 10.5px ui-monospace, Consolas, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillText(`HIGH $${fmtP(bx.range_high)}`, x2 - 2, yTop - 4);
+      ctx.fillStyle = '#f87171';
+      ctx.fillText(`LOW $${fmtP(bx.range_low)}`, x2 - 2, yBot + 12);
+
+      // Base average volume dashed line in volume pane
+      if(bx.avg_vol > 0){
+        const vy = vOf(bx.avg_vol);
+        ctx.strokeStyle = 'rgba(34,211,238,0.7)';
+        ctx.lineWidth = 1.1;
+        ctx.setLineDash([3,3]);
+        ctx.beginPath(); ctx.moveTo(x1, vy); ctx.lineTo(x2, vy); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#22d3ee';
+        ctx.fillText(`BASE ${bigPlain(bx.avg_vol)} (-${bx.vol_decline_pct.toFixed(0)}%)`, x1 + 3, Math.max(volTop + 10, vy - 4));
+      }
+    });
+  }
+
+  // Candlesticks & Volume bars
+  const boVolMap = {};
+  (d.breakouts||[]).forEach(bo => { boVolMap[barIndexForTime(bars, bo.t)] = bo; });
+
+  for(let i=0;i<n;i++){
+    const gIdx = start + i;
+    const b = visBars[i];
+    const x = padL + (i + 0.5) * stepX;
+    const up = b.c >= b.o;
+    const isBo = !!boVolMap[gIdx];
+    const col = up ? '#22c55e' : '#ef4444';
+
+    // Wick
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(Math.round(x)+0.5, yOf(b.h));
+    ctx.lineTo(Math.round(x)+0.5, yOf(b.l));
+    ctx.stroke();
+
+    // Body
+    const yO = yOf(b.o), yC = yOf(b.c);
+    const bh = Math.max(1.5, Math.abs(yC - yO));
+    ctx.fillStyle = col;
+    ctx.fillRect(x - bodyW/2, Math.min(yO, yC), bodyW, bh);
+
+    // Volume bar (highlight breakout bar in amber gold)
+    const vy = vOf(b.v);
+    ctx.fillStyle = isBo ? '#f59e0b' : (up ? 'rgba(34,197,94,0.48)' : 'rgba(239,68,68,0.48)');
+    ctx.fillRect(x - bodyW/2, vy, bodyW, Math.max(1, volTop + volH - vy));
+
+    if(isBo){
+      const bo = boVolMap[gIdx];
+      ctx.font = 'bold 10px ui-monospace, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fbbf24';
+      const vx = Math.min(W - padR - 20, Math.max(padL + 18, x));
+      ctx.fillText(`${bo.vol_mult.toFixed(1)}x`, vx, Math.max(volTop + 10, vy - 4));
+      // Breakout arrow marker above candle
+      const ay = yOf(b.h) - 10;
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath();
+      ctx.moveTo(x, ay + 6); ctx.lineTo(x - 5, ay - 2); ctx.lineTo(x + 5, ay - 2);
+      ctx.closePath(); ctx.fill();
+      ctx.fillText(`BO ${bo.grade}`, vx, ay - 5);
+    }
+  }
+
+  // VWAP Curve
+  if(state.overlays.vwap && visVwaps.length){
+    ctx.strokeStyle = '#22d3ee';
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    let started = false;
+    for(let i=0;i<n;i++){
+      const v = visVwaps[i];
+      if(v == null) continue;
+      const x = padL + (i + 0.5) * stepX;
+      const y = yOf(v);
+      if(!started){ ctx.moveTo(x,y); started = true; } else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    // VWAP right-edge pill
+    const lastV = visVwaps[n-1];
+    if(lastV != null){
+      drawTag(W-padR+2, yOf(lastV), fmtP(lastV), '#22d3ee', '#04121e');
+    }
+  }
+
+  // Entry / Stop / 2R / Halt Trail lines
+  if(state.overlays.plan && d.risk_calc){
+    const rk = d.risk_calc;
+    const planLines = [
+      {p: rk.entry, c:'#22d3ee', lbl:`ENTRY $${fmtP(rk.entry)}`, dash:[3,3]},
+      {p: rk.stop, c:'#ef4444', lbl:`STOP $${fmtP(rk.stop)}`, dash:[3,3]},
+      {p: rk.target_2r, c:'#22c55e', lbl:`2R $${fmtP(rk.target_2r)}`, dash:[2,4]}
+    ];
+    if(d.halt_trail){
+      planLines.push({p: d.halt_trail.trail_stop, c:'#f59e0b', lbl:`HALT STOP $${fmtP(d.halt_trail.trail_stop)}`, dash:[5,2]});
+    }
+    planLines.forEach(pl => {
+      if(pl.p < yMin || pl.p > yMax) return;
+      const y = Math.round(yOf(pl.p)) + 0.5;
+      ctx.strokeStyle = pl.c;
+      ctx.lineWidth = 1.1;
+      ctx.setLineDash(pl.dash);
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W-padR, y); ctx.stroke();
+      ctx.setLineDash([]);
+      drawTag(W-padR+2, y, fmtP(pl.p), pl.c, '#04121e');
+      leftLabels.push({y, text:pl.lbl, c:pl.c});
+    });
+  }
+
+  // Draw de-overlapped left-edge level labels with subtle opaque backing
+  leftLabels.sort((a,b) => a.y - b.y);
+  let lastLabelY = -999;
+  ctx.font = 'bold 10px ui-monospace, Consolas, monospace';
+  ctx.textAlign = 'left';
+  leftLabels.forEach(lb => {
+    let ly = lb.y - 3;
+    if(ly < padT + 26) ly = padT + 26;
+    if(ly - lastLabelY < 13) ly = lastLabelY + 13;
+    if(ly > padT + priceH - 4) return;
+    lastLabelY = ly;
+    const tw = ctx.measureText(lb.text).width;
+    ctx.fillStyle = 'rgba(7,16,28,0.88)';
+    ctx.fillRect(padL + 2, ly - 10, tw + 6, 12);
+    ctx.fillStyle = lb.c;
+    ctx.fillText(lb.text, padL + 5, ly - 1);
+  });
+
+  // LULD Halt Vertical Markers
+  if(state.overlays.halts && (d.halts||[]).length){
+    d.halts.forEach(h => {
+      const idx = barIndexForTime(bars, h.t);
+      if(idx < start || idx >= end) return;
+      const x = Math.round(xOf(idx)) + 0.5;
+      const isHalt = h.kind === 'HALT';
+      ctx.strokeStyle = isHalt ? 'rgba(245,158,11,.85)' : 'rgba(34,197,94,.85)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4,3]);
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, volTop+volH); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = 'bold 10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isHalt ? '#f59e0b' : '#22c55e';
+      ctx.fillText(isHalt ? `HALT $${fmtP(h.price)}` : 'RESUME', x, padT - 6);
+    });
+  }
+
+  // Last price pill
+  if(lastB){
+    drawTag(W-padR+2, yOf(lastB.c), fmtP(lastB.c), lastB.c>=lastB.o?'#22c55e':'#ef4444', '#04121e');
+  }
+
+  // Crosshair
+  if(xhair && xhair.x >= padL && xhair.x <= W-padR && xhair.y >= padT && xhair.y <= H-padB){
+    const idx = Math.min(end-1, Math.max(start, start + Math.floor((xhair.x - padL) / stepX)));
+    const cx = Math.round(xOf(idx)) + 0.5;
+    const cy = Math.round(xhair.y) + 0.5;
+    ctx.strokeStyle = 'rgba(148,163,184,0.35)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, H-padB); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, cy); ctx.lineTo(W-padR, cy); ctx.stroke();
+    ctx.setLineDash([]);
+    const b = bars[idx], vw = vwaps[idx];
+    $('xhair-tip').innerHTML = `
+      <b>${fmtHM(b.t)} ET</b>
+      <span>O <b>${fmtP(b.o)}</b></span>
+      <span>H <b>${fmtP(b.h)}</b></span>
+      <span>L <b>${fmtP(b.l)}</b></span>
+      <span>C <b>${fmtP(b.c)}</b></span>
+      <span>V <b>${bigPlain(b.v)}</b></span>
+      <span style="color:var(--vwap)">VWAP <b>${fmtP(vw)}</b></span>
+    `;
+  }
+}
+
+function drawTag(x, y, text, bg, fg){
+  const h = 15, w = 64;
+  ctx.fillStyle = bg;
+  ctx.fillRect(x, y - h/2, w, h);
+  ctx.fillStyle = fg;
+  ctx.font = 'bold 10.5px ui-monospace, Consolas, monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(text, x + 5, y + 3.5);
+}
+function bigPlain(v){
+  if(v==null) return '-';
+  const a=Math.abs(v);
+  if(a>=1e9) return (v/1e9).toFixed(2)+'B';
+  if(a>=1e6) return (v/1e6).toFixed(2)+'M';
+  if(a>=1e3) return (v/1e3).toFixed(1)+'K';
+  return String(Math.round(v));
+}
+
+// Mouse interactions: crosshair, wheel zoom, drag pan
+canvas.addEventListener('mousemove', e => {
+  const r = canvas.getBoundingClientRect();
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  if(drag && lastPlot){
+    const dx = x - drag.x;
+    const shift = Math.round(dx / Math.max(2, lastPlot.stepX));
+    state.viewEndOffset = Math.max(0, drag.offset + shift);
+    drawChart();
+    return;
+  }
+  xhair = {x, y};
+  drawChart();
+});
+canvas.addEventListener('mouseleave', () => { xhair = null; drag = null; drawChart(); });
+canvas.addEventListener('mousedown', e => {
+  const r = canvas.getBoundingClientRect();
+  drag = {x: e.clientX - r.left, offset: state.viewEndOffset};
+});
+window.addEventListener('mouseup', () => { drag = null; });
+canvas.addEventListener('wheel', e => {
+  if(!lastPlot) return;
+  e.preventDefault();
+  const factor = e.deltaY > 0 ? 1.15 : 0.87;
+  state.viewCount = Math.round(Math.min(Math.max(20, state.viewCount * factor), Math.max(20, lastPlot.bars.length)));
+  drawChart();
+}, {passive:false});
+window.addEventListener('resize', drawChart);
+
+// WebSocket handler
+function onMsg(m){
+  if(m.type === 'init'){
+    state.alerts = m.alerts || state.alerts;
+    state.tables = m.tables || state.tables;
+    state.settings = m.settings || state.settings;
+    renderStatus(m.status);
+    updateCounts();
+    renderQuickBar();
+    renderScanTable();
+    renderAlertTable();
+    if(!state.selectedSym){
+      const first = (state.tables.setups||[])[0] || (state.tables.rvol_movers||[])[0] || (state.tables.gappers||[])[0];
+      if(first) subscribeChart(first.sym, true);
+    } else {
+      subscribeChart(state.selectedSym, false);
+    }
+  } else if(m.type === 'alerts'){
+    let fresh = null;
+    (m.items||[]).forEach(a => {
+      const list = state.alerts[a.scan] || (state.alerts[a.scan] = []);
+      const idx = list.findIndex(x => x.id === a.id);
+      if(idx >= 0){ list[idx] = a; }
+      else { list.unshift(a); if(list.length > 250) list.pop(); flashIds.add(a.id); fresh = a.scan; }
+    });
+    updateCounts();
+    renderAlertTable();
+    if(fresh){
+      beep(fresh==='breakouts'?1480:fresh==='pmh'?1200:fresh==='halts'?440:880);
+      setTimeout(() => { flashIds.clear(); }, 1800);
+    }
+  } else if(m.type === 'tables'){
+    state.tables = m.tables || state.tables;
+    renderStatus(m.status);
+    updateCounts();
+    renderQuickBar();
+    renderScanTable();
+    if(!state.selectedSym){
+      const first = (state.tables.setups||[])[0] || (state.tables.rvol_movers||[])[0];
+      if(first) subscribeChart(first.sym, true);
+    }
+  } else if(m.type === 'chart_update'){
+    if(m.chart && m.chart.sym === state.selectedSym){
+      state.chart = m.chart;
+      renderChartAll();
+    }
+  }
+}
+
+function connect(){
+  ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+  ws.onmessage = e => onMsg(JSON.parse(e.data));
+  ws.onclose = e => {
+    if(e.code===4401){ location.href='/login'; return; }
+    $('dot').className='dot bad'; $('st-stream').textContent='reconnecting';
+    setTimeout(connect, 2000);
+  };
+}
+connect();
+</script>
+</body>
+</html>
