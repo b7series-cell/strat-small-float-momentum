@@ -1,6 +1,6 @@
 # Small Float Momentum — Indicator & Scanner
 
-> **Interactive Project Overview:** [b7series-cell.github.io/strat-small-float-momentum](https://b7series-cell.github.io/strat-small-float-momentum/) (also saved locally at `docs/index.html`)
+> **Interactive Project Overview:** [b7series-cell.github.io/strat-small-float-momentum](https://b7series-cell.github.io/strat-small-float-momentum/) · **5-Year Backtest Report:** [backtest.html](https://b7series-cell.github.io/strat-small-float-momentum/backtest.html)
 
 Real-time US stock scanner and interactive chart indicator built in Python (FastAPI). Defaults to **Webull OpenAPI** for live market data (automatically reusing your existing Webull key & `conf/` token from `C:\Claude\webull_test` without copying secrets), with **Massive (formerly Polygon.io)** supported via `DATA_PROVIDER=massive` and used by the offline demo simulator. Combines all original scan logic from `C:\Claude\Stock Scanner` with the **SMB Capital Low-Float Momentum** setup: 3 video scanners, intraday VWAP, automated tight consolidation-base detection, volume-confirmed breakout alerts, risk/position sizing, and upside halt trailing stops.
 
